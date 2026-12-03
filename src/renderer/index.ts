@@ -352,6 +352,7 @@ const sceneStripViewButtons = sceneStrip
 const addBlankSceneButton = document.getElementById('scene-add-blank') as HTMLButtonElement | null;
 const transportTap = document.getElementById('transport-tap') as HTMLButtonElement;
 const transportDetect = document.getElementById('transport-detect') as HTMLButtonElement | null;
+const transportDjSource = document.getElementById('transport-dj-source') as HTMLButtonElement | null;
 const transportBpmInput = document.getElementById('transport-bpm') as HTMLInputElement;
 const transportBpmState = document.getElementById('transport-bpm-state') as HTMLSpanElement;
 const transportPauseButton = document.getElementById('transport-pause') as HTMLButtonElement;
@@ -11532,6 +11533,7 @@ const applyNowPlayingSettings = (settings: Partial<NowPlayingSettings>) => {
       freeShazamFirst: nowPlayingSettings.freeShazamFirst,
       lookupConfigured: isNowPlayingLookupConfigured(nowPlayingSettings),
       metadataBridge: nowPlayingSettings.metadataSourceEnabled,
+      djSoftware: nowPlayingSettings.djSoftwareEnabled,
       changeThreshold: nowPlayingSettings.changeThreshold,
       confirmWindows: nowPlayingSettings.confirmWindows,
       minTrackMs: nowPlayingSettings.minTrackMs,
@@ -12359,7 +12361,19 @@ let seratoSourceAnnounced = false;
 let lastSeratoSeenAt = 0;
 const SERATO_LIVE_WINDOW_MS = 15 * 60 * 1000;
 const isSeratoLive = () => Date.now() - lastSeratoSeenAt < SERATO_LIVE_WINDOW_MS;
+/** DJ software off (another DJ is on, back-to-back): forget Serato so the mic drives song + BPM. */
+const releaseSeratoSource = (reason: string) => {
+  if (seratoBpm !== null) {
+    seratoBpm = null;
+    sessionLog.log('info', 'tempo.serato', { bpm: null, title: null });
+  }
+  if (lastSeratoSeenAt > 0) {
+    lastSeratoSeenAt = 0;
+    sessionLog.log('info', 'song.source_microphone', { reason });
+  }
+};
 const pollSeratoNowPlaying = async () => {
+  if (!nowPlayingSettings.djSoftwareEnabled) { releaseSeratoSource('dj-software-off'); return; }
   if (!nowPlayingSettings.enabled || seratoPollInFlight) return;
   const now = Date.now();
   if (now - lastSeratoPollAt < 1000) return;
@@ -12367,6 +12381,7 @@ const pollSeratoNowPlaying = async () => {
   seratoPollInFlight = true;
   try {
     const result = await window.visualSynth.readSeratoNowPlaying?.();
+    if (!nowPlayingSettings.djSoftwareEnabled) return;
     // Only a LIVE Serato (app running, current track recent) is authoritative.
     // When it isn't, return without touching lastSeratoSeenAt so microphone
     // fingerprinting takes over.
@@ -14419,6 +14434,43 @@ modeButtons.forEach((button) => {
   });
 });
 
+
+// DJ software on/off for back-to-back sets. On: Serato (and the metadata
+// bridge) name the song and set the tempo. Off: another DJ is playing, so
+// song detection and BPM come from the microphone only.
+const updateDjSourceButton = () => {
+  if (!transportDjSource) return;
+  const on = nowPlayingSettings.djSoftwareEnabled;
+  transportDjSource.textContent = on ? 'Serato' : 'Mic';
+  transportDjSource.setAttribute('aria-pressed', String(on));
+  transportDjSource.classList.toggle('is-mic', !on);
+  transportDjSource.title = on
+    ? 'Song & BPM from Serato. Click when another DJ is playing to use the microphone'
+    : 'Song & BPM from the microphone (another DJ is playing). Click to use Serato again';
+};
+const setDjSoftwareEnabled = async (enabled: boolean) => {
+  const saved = await window.visualSynth.saveNowPlayingSettings({ ...nowPlayingSettings, djSoftwareEnabled: enabled });
+  applyNowPlayingSettings(saved);
+  updateDjSourceButton();
+  sessionLog.log('info', 'song.dj_source_toggled', { djSoftware: enabled, by: pendingSceneTrigger ?? 'ui' });
+  if (enabled) {
+    // Take the track Serato has loaded right away (it may be the same one as before the handoff).
+    lastSeratoPollAt = 0;
+    lastSeratoTrackKey = '';
+    lastMetadataTrackKey = '';
+    lastMetadataPollAt = 0;
+    void pollSeratoNowPlaying();
+    setStatus('Song & BPM: Serato');
+  } else {
+    releaseSeratoSource('dj-software-off');
+    setStatus('Song & BPM: microphone (other DJ)');
+    // Identify what the other DJ is playing now rather than waiting for a detected change.
+    if (isNowPlayingLookupConfigured(nowPlayingSettings)) void runNowPlayingLookup(Date.now(), { initial: true });
+  }
+};
+transportDjSource?.addEventListener('click', () => {
+  void setDjSoftwareEnabled(!nowPlayingSettings.djSoftwareEnabled);
+});
 
 // Manual song detect — the DJ's override for hot mixes the auto-detector
 // can't hear as a change. Runs the full lookup chain (free Shazam first,
@@ -16954,6 +17006,7 @@ const init = async () => {
     const savedNowPlayingSettings = await window.visualSynth.getNowPlayingSettings();
     applyNowPlayingSettings(savedNowPlayingSettings);
     updateRotationButton();
+    updateDjSourceButton();
   } catch {
     updateNowPlayingStatusText();
   }

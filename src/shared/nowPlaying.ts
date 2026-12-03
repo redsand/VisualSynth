@@ -37,6 +37,12 @@ export interface NowPlayingSettings {
   metadataSourceUrl: string;
   metadataSourceSecret: string;
   metadataSourcePollMs: number;
+  /**
+   * Read the DJ software (Serato history, metadata bridge) for song and tempo.
+   * Off = another DJ is playing (back-to-back): song ID and BPM come from the
+   * microphone only. Toggled from the transport bar.
+   */
+  djSoftwareEnabled: boolean;
   provider: 'custom' | 'audd' | 'acrcloud' | 'shazam';
   /**
    * Try the free Shazam path before the configured provider when a song
@@ -70,6 +76,7 @@ export const DEFAULT_NOW_PLAYING_SETTINGS: NowPlayingSettings = {
   metadataSourceUrl: 'http://127.0.0.1:8899/v1/last',
   metadataSourceSecret: '',
   metadataSourcePollMs: 1500,
+  djSoftwareEnabled: true,
   provider: 'custom',
   freeShazamFirst: true,
   endpoint: '',
@@ -131,4 +138,7 @@ export const isNowPlayingLookupConfigured = (settings: NowPlayingSettings): bool
   );
 
 export const isNowPlayingMetadataSourceConfigured = (settings: NowPlayingSettings): boolean =>
-  settings.enabled && settings.metadataSourceEnabled && settings.metadataSourceUrl.trim().length > 0;
+  settings.enabled &&
+  settings.djSoftwareEnabled &&
+  settings.metadataSourceEnabled &&
+  settings.metadataSourceUrl.trim().length > 0;

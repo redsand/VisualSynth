@@ -3765,6 +3765,18 @@ body[data-mode='matrix'] .safe-mode {
   color: #ff6b9d;
 }
 
+/* DJ source: Serato (my set) vs Mic (back-to-back, other DJ playing). */
+.dj-source-button {
+  min-width: 58px;
+  font-weight: 600;
+  color: #6fd3ff;
+  border-color: rgba(80, 200, 255, 0.55);
+}
+.dj-source-button.is-mic {
+  color: #ffb454;
+  border-color: rgba(255, 180, 84, 0.65);
+}
+
 /* Detect Song: icon-only transport button; pulses while a lookup runs. */
 #transport-detect.icon-button {
   display: inline-flex;
