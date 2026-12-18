@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' blob: data:;"
+      content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: vsasset:; media-src 'self' blob: data: vsasset:; connect-src 'self' vsasset: blob:;"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VisualSynth</title>
@@ -964,6 +964,16 @@
             <h2>Macros</h2>
             <div id="macro-list" class="macro-list"></div>
             <div class="panel-block">
+              <h3>Audio Reaction</h3>
+              <div class="macro-hero-grid">
+                <label class="macro-hero-item">
+                  <span>Smoothing</span>
+                  <input id="audio-reaction" type="range" min="0.15" max="1" step="0.05" value="1" />
+                  <strong id="audio-reaction-value">Instant</strong>
+                </label>
+              </div>
+            </div>
+            <div class="panel-block">
               <h3>Color Palette</h3>
               <div id="perf-palette-grid" class="perf-palette-grid"></div>
             </div>
@@ -1174,6 +1184,10 @@
 
           <div id="mode-mixer-right" class="mode-pane hidden">
             <h2>Mixer Controls</h2>
+            <div class="panel-block">
+              <h3>Color Palette</h3>
+              <div id="mixer-palette-grid" class="perf-palette-grid"></div>
+            </div>
             <div class="panel-block">
               <h3>Scene FX</h3>
               <p class="scene-list-meta">The same 8 effects as the controller dials. Each scene keeps its own settings.</p>

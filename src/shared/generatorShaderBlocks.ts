@@ -33,14 +33,23 @@ uniform float uPlasmaAssetAudioReact;
   vec2 p = uv * uPlasmaScale;
   float audio = (uRms * 0.5 + uPeak * 0.5) * uPlasmaAudioReact;
 
+  // Two complexity conventions exist in saved projects: legacy octave counts
+  // (1..9) and the normalized registry range (0..1). Values below 1 used to
+  // break the first-octave guard immediately and render a flat color with no
+  // movement — normalize both to an octave count of 1..9.
+  float cx = uPlasmaComplexity;
+  float octaves = (cx <= 1.0)
+      ? (1.0 + clamp(cx, 0.0, 1.0) * 8.0)
+      : clamp(cx, 1.0, 9.0);
+
   for (float i = 1.0; i < 9.0; i += 1.0) {
-      if (i > uPlasmaComplexity) break;
+      if (i > octaves) break;
       v += sin(p.x * i + t * uPlasmaSpeed * (1.0 + i * 0.1) + audio * i);
       v += sin(p.y * i - t * uPlasmaSpeed * (1.1 + i * 0.15) + audio * 0.5);
       p += vec2(sin(t * 0.1), cos(t * 0.1)) * 0.5;
   }
 
-  return v / uPlasmaComplexity * 0.5 + 0.5;
+  return v / octaves * 0.5 + 0.5;
 }
 
 vec3 samplePlasma(vec2 uv, float t) {
@@ -123,7 +132,7 @@ uniform float uOrigamiFoldSharpness;
     float sharp = mix(0.12, 0.02, clamp(uOrigamiFoldSharpness, 0.0, 1.0));
     float foldPhase = uOrigamiFoldState * 6.28318;
     float foldField = abs(sin((centered.x * 0.9 + centered.y * 0.4) * mix(2.5, 7.5, low) + uTime * 0.35 * uOrigamiSpeed + foldPhase));
-    float crease = smoothstep(sharp, 0.0, foldField);
+    float crease = (1.0 - smoothstep(0.0, sharp, foldField));
     vec3 creaseCol = getPaletteColor(0.9) * (0.5 + high * 0.5);
     applyScopedFx(creaseCol, effectUv, ulayer_layer_origami_0_bloom, ulayer_layer_origami_0_chroma, ulayer_layer_origami_0_blur, ulayer_layer_origami_0_posterize);
     color += creaseCol * crease * uOrigamiOpacity;
@@ -166,7 +175,7 @@ uniform float uGlyphSeed;
     else { local.x += sin(uTime * 0.2 * uGlyphSpeed + cell.y * 0.6) * 0.2; local.y += (cell.x / grid.x - 0.5) * 0.12; }
     if (uGlyphMode > 2.5) { local.y += (mod(cell.y, 4.0) - 1.5) * 0.06; local.x += sin(uTime * 0.2 * uGlyphSpeed + cell.y * 0.8) * 0.06; }
     float dist = glyphShape(local, seed, band, complexity);
-    float stroke = smoothstep(0.04, 0.0, dist);
+    float stroke = (1.0 - smoothstep(0.0, 0.04, dist));
     vec3 glyphColor = getPaletteColor(fract(float(bandIndex) * 0.15 + uTime * 0.05));
     glyphColor *= 0.55 + complexity * 0.75;
     applyScopedFx(glyphColor, effectUv, ulayer_layer_glyph_0_bloom, ulayer_layer_glyph_0_chroma, ulayer_layer_glyph_0_blur, ulayer_layer_glyph_0_posterize);
@@ -204,11 +213,11 @@ uniform float uCrystalBrittleness;
     float bassStability = clamp(low * 1.4, 0.0, 1.0);
     float timeScale = uCrystalSpeed > 0.01 ? uCrystalSpeed : 1.0;
     float cell = crystalField(centered, uTime * 0.02 * timeScale + uCrystalMode * 2.0, mix(4.0, 10.0, bassStability) * (uCrystalScale > 0.01 ? uCrystalScale : 1.0));
-    float shard = smoothstep(0.22, 0.02, cell);
+    float shard = (1.0 - smoothstep(0.02, 0.22, cell));
     float growth = mix(0.35, 0.9, alignment) + mid * 0.2;
     vec3 base = getPaletteColor(0.1), core = getPaletteColor(0.5), caustic = getPaletteColor(0.9);
     vec3 crystal = mix(base, core, (1.0 - cell) * (0.6 + bassStability * 0.6));
-    crystal += caustic * smoothstep(0.1, 0.0, cell - high * 0.05) * clamp(uPeak - uRms, 0.0, 1.0) * (0.6 + high);
+    crystal += caustic * (1.0 - smoothstep(0.0, 0.1, cell - high * 0.05)) * clamp(uPeak - uRms, 0.0, 1.0) * (0.6 + high);
     crystal *= growth + (uCrystalMode < 0.5 ? 0.15 : uCrystalMode < 1.5 ? 0.35 : uCrystalMode < 2.5 ? 0.7 : 0.05);
     crystal *= 0.4 + (1.0 - clamp(uCrystalBrittleness, 0.0, 1.0)) * 0.6;
     applyScopedFx(crystal, effectUv, ulayer_layer_crystal_0_bloom, ulayer_layer_crystal_0_chroma, ulayer_layer_crystal_0_blur, ulayer_layer_crystal_0_posterize);
@@ -235,7 +244,7 @@ uniform float uInkBrush;
     flow += vec2(-centered.y, centered.x) * (0.25 + uPeak * 0.5);
     if (uGlyphBeat > 0.1) flow = vec2(flow.y, -flow.x);
     vec2 inkUv = effectUv + flow * 0.08;
-    float stroke = smoothstep(0.6, 0.0, abs(sin((inkUv.x + inkUv.y) * 18.0 * uInkScale + uTime * 0.6 * uInkSpeed))) * (0.4 + uInkPressure * 0.8);
+    float stroke = (1.0 - smoothstep(0.0, 0.6, abs(sin((inkUv.x + inkUv.y) * 18.0 * uInkScale + uTime * 0.6 * uInkSpeed)))) * (0.4 + uInkPressure * 0.8);
     vec3 inkColor = getPaletteColor(uInkBrush < 0.5 ? 0.1 : uInkBrush < 1.5 ? 0.4 : 0.7);
     if (uInkBrush > 0.5 && uInkBrush < 1.5) stroke *= 0.6 + abs(sin(inkUv.x * 12.0 + uTime * 0.4 * uInkSpeed)) * 0.6;
     applyScopedFx(inkColor, effectUv, ulayer_layer_inkflow_0_bloom, ulayer_layer_inkflow_0_chroma, ulayer_layer_inkflow_0_blur, ulayer_layer_inkflow_0_posterize);
@@ -264,8 +273,8 @@ uniform float uTopoSlide;
     float terrain = (abs(sin(flow.x * 2.4 + travel) + cos(flow.y * 2.2 - travel)) * 0.35) * (0.6 + elevation) + elevation * 0.6;
     terrain += uTopoQuake * 0.6 * sin(flow.x * 6.0 + uTime * 1.4);
     terrain -= uTopoSlide * 0.5 * smoothstep(0.2, 0.9, terrain);
-    float mask = smoothstep(0.12, 0.02, abs(sin(terrain * mix(6.0, 18.0, high))) * mix(0.2, 1.0, mid));
-    vec3 topoColor = mix(vec3(0.18, 0.28, 0.35), vec3(0.4, 0.6, 0.7), clamp(terrain, 0.0, 1.0));
+    float mask = (1.0 - smoothstep(0.02, 0.12, abs(sin(terrain * mix(6.0, 18.0, high))) * mix(0.2, 1.0, mid)));
+    vec3 topoColor = getPaletteColor(mix(0.25, 0.6, clamp(terrain, 0.0, 1.0)));
     applyScopedFx(topoColor, effectUv, ulayer_layer_topo_0_bloom, ulayer_layer_topo_0_chroma, ulayer_layer_topo_0_blur, ulayer_layer_topo_0_posterize);
     color += topoColor * mask * uTopoOpacity;
   }
@@ -288,13 +297,13 @@ uniform float uWeatherIntensity;
     flow += vec2(-centered.y, centered.x) * (0.2 + (uWeatherMode > 2.5 ? 1.0 : 0.0) * 0.6) * (0.4 + pressure);
     vec2 wUv = effectUv + flow * (0.08 + mid * 1.1 * 0.15);
     float cloud = smoothstep(0.1, 0.7, (sin(wUv.x * 3.2 + uTime * 0.1 * uWeatherSpeed) + cos(wUv.y * 2.6 - uTime * 0.08 * uWeatherSpeed)) * 0.35 + pressure);
-    vec3 cCol = mix(vec3(0.6, 0.65, 0.7), vec3(0.85, 0.88, 0.9), cloud);
-    if (uWeatherMode < 0.5) cCol = mix(cCol, vec3(0.45, 0.55, 0.65), 1.0);
-    else if (uWeatherMode < 2.5) cCol = mix(cCol, vec3(0.7, 0.75, 0.8), 1.0);
+    vec3 cCol = getPaletteColor(mix(0.55, 0.75, cloud));
+    if (uWeatherMode < 0.5) cCol = getPaletteColor(0.6);
+    else if (uWeatherMode < 2.5) cCol = getPaletteColor(0.7);
     float pHigh = high * 1.2 + uWeatherIntensity * 0.2;
-    float rain = smoothstep(0.6, 0.0, abs(sin((wUv.x + uTime * 0.4 * uWeatherSpeed) * 30.0)) * pHigh) * (uWeatherMode < 0.5 || uWeatherMode > 2.5 ? 1.0 : 0.0);
-    float snow = smoothstep(0.65, 0.0, abs(sin((wUv.y - uTime * 0.2 * uWeatherSpeed) * 18.0)) * pHigh) * (uWeatherMode > 0.5 && uWeatherMode < 1.5 ? 1.0 : 0.0);
-    vec3 weatherColor = (cCol * cloud + vec3(0.4, 0.55, 0.8) * rain + vec3(0.8, 0.85, 0.9) * snow + vec3(1.2, 1.1, 0.9) * smoothstep(0.9, 1.0, pHigh) * (uWeatherMode < 0.5 ? 1.0 : 0.0) * uGlyphBeat) * (0.5 + uWeatherIntensity * 0.6);
+    float rain = (1.0 - smoothstep(0.0, 0.6, abs(sin((wUv.x + uTime * 0.4 * uWeatherSpeed) * 30.0)) * pHigh)) * (uWeatherMode < 0.5 || uWeatherMode > 2.5 ? 1.0 : 0.0);
+    float snow = (1.0 - smoothstep(0.0, 0.65, abs(sin((wUv.y - uTime * 0.2 * uWeatherSpeed) * 18.0)) * pHigh)) * (uWeatherMode > 0.5 && uWeatherMode < 1.5 ? 1.0 : 0.0);
+    vec3 weatherColor = (cCol * cloud + getPaletteColor(0.35) * rain + getPaletteColor(0.85) * snow + getPaletteColor(0.95) * 1.15 * smoothstep(0.9, 1.0, pHigh) * (uWeatherMode < 0.5 ? 1.0 : 0.0) * uGlyphBeat) * (0.5 + uWeatherIntensity * 0.6);
     applyScopedFx(weatherColor, effectUv, ulayer_layer_weather_0_bloom, ulayer_layer_weather_0_chroma, ulayer_layer_weather_0_blur, ulayer_layer_weather_0_posterize);
     color += weatherColor * uWeatherOpacity;
   }
@@ -325,10 +334,10 @@ uniform float uPortalActive[4];
       warp += normalize(delta + 0.0001) * (rad - dist) * mix(0.06, 0.12, step(1.5, style));
     }
     effectUv = clamp(effectUv + warp * mix(0.45, 0.6, step(0.5, style)), 0.0, 1.0);
-    vec3 baseCol = vec3(0.2, 0.6, 0.9);
-    if (style > 0.5 && style < 1.5) baseCol = vec3(0.7, 0.35, 0.95);
-    if (style >= 1.5) baseCol = vec3(0.2, 0.9, 0.55);
-    vec3 portalColor = (baseCol + vec3(0.2, 0.1, 0.3) * uPortalShift) * ringGlow;
+    vec3 baseCol = getPaletteColor(0.3);
+    if (style > 0.5 && style < 1.5) baseCol = getPaletteColor(0.6);
+    if (style >= 1.5) baseCol = getPaletteColor(0.85);
+    vec3 portalColor = (baseCol + getPaletteColor(0.15) * 0.5 * uPortalShift) * ringGlow;
     applyScopedFx(portalColor, effectUv, ulayer_layer_portal_0_bloom, ulayer_layer_portal_0_chroma, ulayer_layer_portal_0_blur, ulayer_layer_portal_0_posterize);
     color += portalColor * uPortalOpacity;
   }
@@ -558,9 +567,9 @@ uniform float uOscillo[64];
       float t = i / 63.0, rad = 0.28 + oscilloSample(t) * 0.22 + uRms * 0.12;
       vec2 p = rotate2d(vec2(cos(t * 6.28318 * (1.0 + floor(uOscilloMode) * 0.35)), sin(t * 6.28318 * (1.0 + floor(uOscilloMode) * 0.35))) * rad, rot);
       minDist = min(minDist, length(centered - p));
-      arcGlow += smoothstep(0.08, 0.0, abs(length(centered) - (rad + 0.06 * sin(t * 12.0 + uTime * 0.3)))) * 0.2;
+      arcGlow += (1.0 - smoothstep(0.0, 0.08, abs(length(centered) - (rad + 0.06 * sin(t * 12.0 + uTime * 0.3))))) * 0.2;
     }
-    vec3 oscColor = (mix(vec3(0.95, 0.82, 0.6), vec3(0.6, 0.8, 1.0), uSpectrum[28]) * (0.6 + smoothstep(0.2, 0.7, uRms) * 0.5) + mix(vec3(0.95, 0.5, 0.2), vec3(0.7, 0.9, 1.0), uSpectrum[8]) * (0.2 + uPeak * 0.6) + vec3(0.2, 0.15, 0.4) * arcGlow) * (smoothstep(0.07, 0.0, minDist) + smoothstep(0.18, 0.0, minDist) * 0.35 + arcGlow);
+    vec3 oscColor = (mix(getPaletteColor(0.85), getPaletteColor(0.35), uSpectrum[28]) * (0.6 + smoothstep(0.2, 0.7, uRms) * 0.5) + mix(getPaletteColor(0.95), getPaletteColor(0.45), uSpectrum[8]) * (0.2 + uPeak * 0.6) + getPaletteColor(0.2) * arcGlow) * ((1.0 - smoothstep(0.0, 0.07, minDist)) + (1.0 - smoothstep(0.0, 0.18, minDist)) * 0.35 + arcGlow);
     applyScopedFx(oscColor, effectUv, ulayer_layer_oscillo_0_bloom, ulayer_layer_oscillo_0_chroma, ulayer_layer_oscillo_0_blur, ulayer_layer_oscillo_0_posterize);
     color += oscColor * uOscilloOpacity;
   }
@@ -595,7 +604,7 @@ uniform float uLightningColor;
     float bolt = 1.0 / (abs(p.y + (noiseVal - 0.5) * 1.5) + 0.05);
     
     // Masking to keep it somewhat central but wild
-    bolt *= smoothstep(1.5, 0.0, abs(p.x));
+    bolt *= (1.0 - smoothstep(0.0, 1.5, abs(p.x)));
     
     v += bolt * thickness;
   }
@@ -638,7 +647,7 @@ uniform float uAnalogOscilloColor;
   float thickness = uAnalogOscilloThickness; 
   float glow = uAnalogOscilloGlow;
   
-  v = smoothstep(thickness, 0.0, dist);
+  v = (1.0 - smoothstep(0.0, thickness, dist));
   v += exp(-dist * 20.0) * glow;
   
   return clamp(v, 0.0, 1.0) * uAnalogOscilloOpacity * (1.0 + audio * 0.5);
@@ -667,7 +676,7 @@ uniform float uSpeakerConeForce;
   float ring = smoothstep(ringRadius + ringWidth, ringRadius, dist) -
     smoothstep(ringRadius + ringWidth * 1.5, ringRadius + ringWidth, dist);
   float glow = exp(-abs(dist - ringRadius) * 40.0) * (0.3 + drive * 0.4);
-  float cone = smoothstep(0.55, 0.0, dist) * (0.25 + drive * 0.35);
+  float cone = (1.0 - smoothstep(0.0, 0.55, dist)) * (0.25 + drive * 0.35);
   vec3 col = mix(getPaletteColor(0.25 + drive * 0.1), getPaletteColor(0.85), 0.35 + drive * 0.2);
   return col * (ring + glow + cone) * uSpeakerConeOpacity;
 }`,
@@ -696,7 +705,7 @@ uniform float uGlitchScanlineOpacity;
   }
   vec2 glitchUv = vec2(uv.x + hShift, uv.y);
 
-  float tearLine = smoothstep(0.01, 0.0, abs(fract(uv.y * 15.0 + t * speed * 0.5) - 0.5)) * 0.6;
+  float tearLine = (1.0 - smoothstep(0.0, 0.01, abs(fract(uv.y * 15.0 + t * speed * 0.5) - 0.5))) * 0.6;
   float flicker = step(0.92, hash21(vec2(floor(t * 20.0), 0.0))) * 0.4;
 
   vec3 col = vec3(scan * 0.6);
@@ -731,13 +740,13 @@ uniform float uLaserStarfieldOpacity;
   for (float i = 0.0; i < layers; i += 1.0) {
     float depth = fract(t * uLaserStarfieldSpeed * 0.1 + i/layers);
     float scale = mix(20.0, 0.1, depth);
-    float fade = depth * smoothstep(1.0, 0.8, depth);
+    float fade = depth * (1.0 - smoothstep(0.8, 1.0, depth));
     vec2 gv = p * scale + i * 453.2;
     vec2 id = floor(gv);
     vec2 f = fract(gv) - 0.5;
     float rnd = hash21(id);
     if(rnd > 1.0 - uLaserStarfieldDensity * 0.2) {
-      float star = smoothstep(0.1, 0.0, length(f));
+      float star = (1.0 - smoothstep(0.0, 0.1, length(f)));
       col += getPaletteColor(rnd) * star * fade;
     }
   }
@@ -763,7 +772,7 @@ uniform float uPulsingRibbonsOpacity;
     float wave = sin(uv.x * 5.0 + t * 2.0 + offset) * 0.2;
     wave += sin(uv.x * 10.0 - t * 1.5) * 0.1;
     float d = abs(uv.y - 0.5 - wave);
-    float ribbon = smoothstep(uPulsingRibbonsWidth, 0.0, d);
+    float ribbon = (1.0 - smoothstep(0.0, uPulsingRibbonsWidth, d));
     col += getPaletteColor(fract(i * 0.3 + t * 0.1)) * ribbon;
   }
   return col * uPulsingRibbonsOpacity * (1.0 + audio);
@@ -786,7 +795,7 @@ uniform float uElectricArcOpacity;
   float d = length(p);
   float arc = abs(d - uElectricArcRadius);
   float noise = fbm(p * uElectricArcChaos + t * 2.0);
-  float val = smoothstep(0.05, 0.0, arc + noise * 0.1);
+  float val = (1.0 - smoothstep(0.0, 0.05, arc + noise * 0.1));
   return getPaletteColor(fract(t * 0.1 + noise)) * val * uElectricArcOpacity * (1.0 + audio);
 }`,
     mainCall: `  if (uElectricArcEnabled > 0.5) {
@@ -806,7 +815,7 @@ uniform float uPyroBurstOpacity;
   p.x *= uAspect;
   float d = length(p);
   float angle = atan(p.y, p.x);
-  float burst = smoothstep(0.1, 0.0, abs(sin(angle * 10.0 + t * 10.0))) * smoothstep(uPyroBurstForce * peak, 0.0, d);
+  float burst = (1.0 - smoothstep(0.0, 0.1, abs(sin(angle * 10.0 + t * 10.0)))) * smoothstep(uPyroBurstForce * peak, 0.0, d);
   return getPaletteColor(fract(t * 0.5 + d)) * burst * uPyroBurstOpacity;
 }`,
     mainCall: `  if (uPyroBurstEnabled > 0.5) {
@@ -828,7 +837,7 @@ uniform float uGeoWireframeOpacity;
   float shape = 0.0;
   if(uGeoWireframeShape < 0.5) shape = abs(sdBox(p, vec2(uGeoWireframeScale))) - 0.01;
   else shape = abs(sdEquilateralTriangle(p, uGeoWireframeScale)) - 0.01;
-  float val = smoothstep(0.02, 0.0, shape);
+  float val = (1.0 - smoothstep(0.0, 0.02, shape));
   return getPaletteColor(fract(t * 0.1)) * val * uGeoWireframeOpacity * (1.0 + audio * 0.5);
 }`,
     mainCall: `  if (uGeoWireframeEnabled > 0.5) {
@@ -888,14 +897,14 @@ uniform float uRibbonTunnelOpacity;
   for (float i = 0.0; i < 3.0; i += 1.0) {
     float offset = i * 0.8;
     float twist = a + z * uRibbonTunnelTwist * (1.0 + i * 0.3) + t * uRibbonTunnelSpeed + offset;
-    float ribbon = smoothstep(0.15, 0.0, abs(sin(twist * (4.0 + i))));
+    float ribbon = (1.0 - smoothstep(0.0, 0.15, abs(sin(twist * (4.0 + i)))));
     ribbon *= smoothstep(0.0, 0.4, r);
     float glow = exp(-abs(sin(twist * (4.0 + i))) * 6.0) * 0.4;
     glow *= smoothstep(0.0, 0.3, r);
     col += getPaletteColor(fract(z * 0.15 + i * 0.33 + t * 0.03)) * (ribbon + glow);
   }
 
-  float depth = smoothstep(2.0, 0.5, z) * 0.6;
+  float depth = (1.0 - smoothstep(0.5, 2.0, z)) * 0.6;
   col += getPaletteColor(fract(z * 0.1 + 0.5)) * depth * smoothstep(0.0, 0.3, r);
 
   return col * uRibbonTunnelOpacity * (1.0 + audio * 0.8);
@@ -928,7 +937,7 @@ uniform float uFractalTunnelOpacity;
     float d = length(p);
     float fade = exp(-d * max(0.5, 5.0 - uFractalTunnelComplexity));
     col += fade;
-    glow += smoothstep(0.3, 0.0, d) * (1.0 / (i + 1.0));
+    glow += (1.0 - smoothstep(0.0, 0.3, d)) * (1.0 / (i + 1.0));
   }
 
   col *= 0.25;
@@ -979,14 +988,14 @@ uniform float uAuraPortalOpacity;
   float a = atan(p.y, p.x);
 
   float core = exp(-d * 4.0) * (1.5 + audio);
-  float ring1 = smoothstep(0.03, 0.0, abs(d - 0.3 - audio * 0.1)) * 0.8;
-  float ring2 = smoothstep(0.04, 0.0, abs(d - 0.55 - audio * 0.05)) * 0.5;
-  float ring3 = smoothstep(0.05, 0.0, abs(d - 0.8)) * 0.3;
+  float ring1 = (1.0 - smoothstep(0.0, 0.03, abs(d - 0.3 - audio * 0.1))) * 0.8;
+  float ring2 = (1.0 - smoothstep(0.0, 0.04, abs(d - 0.55 - audio * 0.05))) * 0.5;
+  float ring3 = (1.0 - smoothstep(0.0, 0.05, abs(d - 0.8))) * 0.3;
 
   float pulse = sin(d * 12.0 - t * 2.0) * 0.5 + 0.5;
-  pulse *= smoothstep(1.0, 0.2, d);
+  pulse *= (1.0 - smoothstep(0.2, 1.0, d));
 
-  float rays = smoothstep(0.4, 0.0, abs(sin(a * 6.0 + t * 0.5))) * smoothstep(1.0, 0.1, d) * 0.3;
+  float rays = (1.0 - smoothstep(0.0, 0.4, abs(sin(a * 6.0 + t * 0.5)))) * (1.0 - smoothstep(0.1, 1.0, d)) * 0.3;
 
   float baseHue = uAuraPortalColor < 0.5 ? 0.2 : 0.8;
   vec3 coreCol = getPaletteColor(baseHue) * core;
@@ -1024,8 +1033,8 @@ uniform float uFreqTerrainOpacity;
   float barTop = 0.5 + barHeight * 0.5;
   float inBar = step(barBase, uv.y) * step(uv.y, barTop);
 
-  float edge = smoothstep(0.02, 0.0, abs(uv.y - barTop));
-  edge += smoothstep(0.02, 0.0, abs(uv.y - barBase));
+  float edge = (1.0 - smoothstep(0.0, 0.02, abs(uv.y - barTop)));
+  edge += (1.0 - smoothstep(0.0, 0.02, abs(uv.y - barBase)));
 
   float glow = exp(-abs(uv.y - barTop) * 15.0) * smoothAmp;
   glow += exp(-abs(uv.y - barBase) * 15.0) * smoothAmp;
@@ -1092,7 +1101,7 @@ uniform float uShimmerVeilOpacity;
 `,
     functions: `vec3 shimmerVeil(vec2 uv, float t, float audio) {
   float v = sin(uv.x * 10.0 + t) * sin(uv.y * uShimmerVeilComplexity + t * 0.5);
-  float pattern = smoothstep(0.1, 0.0, abs(v));
+  float pattern = (1.0 - smoothstep(0.0, 0.1, abs(v)));
   return getPaletteColor(fract(t * 0.1)) * pattern * uShimmerVeilOpacity * (1.0 + audio);
 }`,
     mainCall: `  if (uShimmerVeilEnabled > 0.5) {
@@ -1132,8 +1141,8 @@ uniform float uCircuitBoardOpacity;
   vec2 f = fract(p);
   float h = hash21(id);
   float growth = fract(t * uCircuitBoardGrowth + h);
-  float line = smoothstep(0.1, 0.0, abs(f.x - 0.5)) * step(f.y, growth);
-  float node = smoothstep(0.2, 0.0, length(f - 0.5)) * step(0.9, h);
+  float line = (1.0 - smoothstep(0.0, 0.1, abs(f.x - 0.5))) * step(f.y, growth);
+  float node = (1.0 - smoothstep(0.0, 0.2, length(f - 0.5))) * step(0.9, h);
   return getPaletteColor(h) * (line + node * (1.0 + audio)) * uCircuitBoardOpacity;
 }`,
     mainCall: `  if (uCircuitBoardEnabled > 0.5) color += circuitBoard(effectUv, uTime, mid);
@@ -1166,7 +1175,7 @@ uniform float uLorenzAttractorOpacity;
       d = min(d, dist / fade);
     }
   }
-  return getPaletteColor(t * 0.1) * smoothstep(0.05, 0.0, d) * uLorenzAttractorOpacity;
+  return getPaletteColor(t * 0.1) * (1.0 - smoothstep(0.0, 0.05, d)) * uLorenzAttractorOpacity;
 }`,
     mainCall: `  if (uLorenzAttractorEnabled > 0.5) color += lorenzAttractor(effectUv, uTime, low);
 `
@@ -1187,7 +1196,7 @@ uniform float uMandalaSpinnerOpacity;
   float sides = uMandalaSpinnerSides;
   a = mod(a, 6.28/sides) - 3.14/sides;
   p = vec2(cos(a), sin(a)) * r;
-  float mask = smoothstep(0.02, 0.0, abs(p.y - sin(p.x * 10.0 + t) * 0.1));
+  float mask = (1.0 - smoothstep(0.0, 0.02, abs(p.y - sin(p.x * 10.0 + t) * 0.1)));
   return getPaletteColor(r + audio) * mask * uMandalaSpinnerOpacity;
 }`,
     mainCall: `  if (uMandalaSpinnerEnabled > 0.5) color += mandalaSpinner(effectUv, uTime, mid);
@@ -1215,7 +1224,7 @@ uniform float uStarburstGalaxyOpacity;
     vec2 dir = vec2(cos(angle), sin(angle));
     vec2 pos = dir * burst * 1.5;
     float size = mix(0.06, 0.02, burst);
-    float star = smoothstep(size, 0.0, length(p - pos));
+    float star = (1.0 - smoothstep(0.0, size, length(p - pos)));
     float trail = smoothstep(size * 3.0, 0.0, length(p - pos)) * 0.3;
     float fade = (1.0 - burst) * (1.0 - burst);
     col += getPaletteColor(fract(h + t * 0.05)) * (star + trail) * fade;
@@ -1241,7 +1250,7 @@ uniform float uDigitalRainV2Opacity;
   float h = hash21(vec2(col_id, 456.7));
   float speed = uDigitalRainV2Speed * (0.5 + h);
   float drop = fract(uv.y + t * speed + h);
-  float mask = step(0.9, fract(p.x)) * smoothstep(0.2, 0.0, abs(drop - 0.5));
+  float mask = step(0.9, fract(p.x)) * (1.0 - smoothstep(0.0, 0.2, abs(drop - 0.5)));
   mask *= mix(0.7, 1.2, density);
   return getPaletteColor(h) * mask * uDigitalRainV2Opacity * (1.0 + audio);
 }`,
@@ -1325,7 +1334,7 @@ uniform float uMagneticFieldOpacity;
     float h = i / lines;
     vec2 force = vec2(sin(t + h * 6.28), cos(t * 0.5 + h * 6.28)) * uMagneticFieldStrength;
     float d = abs(length(p - force) - 0.5);
-    col += getPaletteColor(h) * smoothstep(0.02, 0.0, d);
+    col += getPaletteColor(h) * (1.0 - smoothstep(0.0, 0.02, d));
   }
   return col * uMagneticFieldOpacity * (1.0 + audio);
 }`,
@@ -1351,7 +1360,7 @@ uniform float uPrismShardsOpacity;
     float dist = length(p - pos);
     float refract_val = uPrismShardsRefraction * sin(t * 2.0 + i);
     float size = 0.15 + 0.1 * sin(t + i);
-    float edge = smoothstep(size, 0.0, dist);
+    float edge = (1.0 - smoothstep(0.0, size, dist));
     float glow = smoothstep(size * 2.5, 0.0, dist) * 0.4;
     col += (getPaletteColor(dist + refract_val) * edge + getPaletteColor(dist + refract_val + 0.2) * glow);
   }
@@ -1372,7 +1381,7 @@ uniform float uNeuralNetOpacity;
   vec2 p = uv * 6.0 * uNeuralNetDensity;
   vec2 id = floor(p);
   vec2 f = fract(p);
-  float node = smoothstep(0.12, 0.0, length(f - 0.5));
+  float node = (1.0 - smoothstep(0.0, 0.12, length(f - 0.5)));
   float connections = 0.0;
   for (float y = -1.0; y <= 1.0; y += 1.0) {
     for (float x = -1.0; x <= 1.0; x += 1.0) {
@@ -1385,7 +1394,7 @@ uniform float uNeuralNetOpacity;
         vec2 toTarget = target - f;
         float lineDist = abs(toTarget.x * 0.5 - toTarget.y) / length(toTarget);
         float lineFade = 1.0 - length(f - 0.5) * 2.0;
-        connections += smoothstep(0.03, 0.0, lineDist) * pulse * max(0.0, lineFade);
+        connections += (1.0 - smoothstep(0.0, 0.03, lineDist)) * pulse * max(0.0, lineFade);
       }
     }
   }
@@ -1414,7 +1423,7 @@ uniform float uAuroraChordOpacity;
     v += (wave1 + wave2 * 0.5) * audioAmp * uAuroraChordWaviness;
   }
   v = v * 0.15 + 0.5;
-  float glow = smoothstep(0.8, 0.2, length(p)) * 0.3;
+  float glow = (1.0 - smoothstep(0.2, 0.8, length(p))) * 0.3;
   return getPaletteColor(v * 0.3 + t * 0.05 + audio * 0.2) * (abs(v - 0.5) * 2.0 + glow) * uAuroraChordOpacity;
 }`,
     mainCall: `  if (uAuroraChordEnabled > 0.5) color += auroraChord(effectUv, uTime, mid);
@@ -1486,13 +1495,13 @@ uniform float uHypercubeOpacity;
   float box = max(abs(p.x), abs(p.y));
   float inner = max(abs(p.x), abs(p.y)) * uHypercubeProjection;
   // Make the outer box much more visible
-  float mask = smoothstep(0.6, 0.4, box) * smoothstep(0.3, 0.5, box);
+  float mask = (1.0 - smoothstep(0.4, 0.6, box)) * smoothstep(0.3, 0.5, box);
   // Add inner box with glow
-  float innerMask = smoothstep(0.35, 0.2, inner) * smoothstep(0.1, 0.25, inner);
+  float innerMask = (1.0 - smoothstep(0.2, 0.35, inner)) * smoothstep(0.1, 0.25, inner);
   mask += innerMask * 0.5;
   // Add glowing corners
   float cornerDist = max(abs(p.x) - 0.4, abs(p.y) - 0.4);
-  float corners = smoothstep(0.1, 0.0, cornerDist);
+  float corners = (1.0 - smoothstep(0.0, 0.1, cornerDist));
   mask += corners * 0.3;
   return getPaletteColor(rot + audio * 0.2) * mask * uHypercubeOpacity * (1.0 + audio * 0.5);
 }`,
@@ -1552,10 +1561,10 @@ uniform float uRetroWaveOpacity;
   float z = 1.0 / (abs(p.y + 0.1) + 0.01);
   vec2 grid_uv = vec2(p.x * z, z + t * uRetroWaveGridSpeed);
   float gridLine = step(0.95, fract(grid_uv.x * 5.0)) + step(0.95, fract(grid_uv.y * 5.0));
-  float grid = gridLine * smoothstep(0.0, -0.5, p.y); // Only show grid on bottom half
+  float grid = gridLine * (1.0 - smoothstep(-0.5, 0.0, p.y)); // Only show grid on bottom half
   
   float sunDist = length(p - vec2(0.0, 0.3));
-  float sun = smoothstep(uRetroWaveSunSize * 0.5, uRetroWaveSunSize * 0.48, sunDist);
+  float sun = (1.0 - smoothstep(uRetroWaveSunSize * 0.48, uRetroWaveSunSize * 0.5, sunDist));
   
   // Retro sun stripes
   if (p.y < 0.3 && fract(p.y * 15.0) < 0.25) sun = 0.0;
@@ -1610,7 +1619,7 @@ uniform float uSoundWave3DOpacity;
   float lineY = (p.y + (depth - 0.5) * 0.35) / z;
   float width = mix(0.03, 0.008, depth);
   float d = abs(lineY - y);
-  float line = smoothstep(width, 0.0, d);
+  float line = (1.0 - smoothstep(0.0, width, d));
   vec3 col = getPaletteColor(fract(depth + audio * 0.3 + t * 0.05));
   col *= (0.6 + depth * 0.7);
   return col * line * uSoundWave3DOpacity;
@@ -1644,7 +1653,7 @@ uniform float uParticleVortexOpacity;
       float d = length(pv - cellCenter);
       float size = 0.08 + 0.05 * i;
       float glow = smoothstep(size * 1.5, 0.0, d) * 0.5;
-      float core = smoothstep(size, 0.0, d);
+      float core = (1.0 - smoothstep(0.0, size, d));
       particles += core + glow;
     }
   }
@@ -1733,16 +1742,16 @@ uniform float uMirrorMazeOpacity;
     p = abs(p) - 0.2;
     p = rotate2d(p, uMirrorMazeAngle);
     // Detect edges from folding
-    edge += smoothstep(0.02, 0.0, abs(prev.x - 0.2));
-    edge += smoothstep(0.02, 0.0, abs(prev.x + 0.2));
-    edge += smoothstep(0.02, 0.0, abs(prev.y - 0.2));
-    edge += smoothstep(0.02, 0.0, abs(prev.y + 0.2));
+    edge += (1.0 - smoothstep(0.0, 0.02, abs(prev.x - 0.2)));
+    edge += (1.0 - smoothstep(0.0, 0.02, abs(prev.x + 0.2)));
+    edge += (1.0 - smoothstep(0.0, 0.02, abs(prev.y - 0.2)));
+    edge += (1.0 - smoothstep(0.0, 0.02, abs(prev.y + 0.2)));
   }
   // Draw maze edges
   col = edge * 0.3;
   // Add glow based on position
   float d = length(p);
-  col += smoothstep(0.5, 0.0, d) * 0.5;
+  col += (1.0 - smoothstep(0.0, 0.5, d)) * 0.5;
   // Audio reactive pulse
   col *= 1.0 + audio * 0.5;
   return getPaletteColor(d + t + audio * 0.3) * col * uMirrorMazeOpacity;
@@ -1833,7 +1842,7 @@ uniform float uPlasmaBallOpacity;
     if (i >= float(uPlasmaBallFilaments)) break;
     float h = i * 123.4;
     vec2 target = vec2(sin(t + h), cos(t * 0.5 + h)) * 0.8;
-    float line = smoothstep(0.02, 0.0, abs(length(p - target * sin(t)) - 0.1));
+    float line = (1.0 - smoothstep(0.0, 0.02, abs(length(p - target * sin(t)) - 0.1)));
     col += line;
   }
   return getPaletteColor(fract(t * 0.1 + audio)) * col * uPlasmaBallVoltage * uPlasmaBallOpacity;
@@ -1854,7 +1863,7 @@ uniform float uWarpDriveOpacity;
   float a = atan(p.y, p.x);
   float r = length(p);
   float streaks = step(0.95, hash21(vec2(floor(a * 20.0), 1.0)));
-  float star = streaks * smoothstep(1.0, 0.0, fract(r - t * uWarpDriveWarp));
+  float star = streaks * (1.0 - smoothstep(0.0, 1.0, fract(r - t * uWarpDriveWarp)));
   return getPaletteColor(fract(a * 0.1 + t * 0.05)) * star * uWarpDriveGlow * uWarpDriveOpacity * (1.0 + audio);
 }`,
     mainCall: `  if (uWarpDriveEnabled > 0.5) color += warpDrive(effectUv, uTime, high);
@@ -1896,7 +1905,7 @@ uniform float uMyceliumGrowthOpacity;
   float n = fbm(p + t * (0.08 + growthRate));
   float pattern = smoothstep(0.35, 0.55, n) - smoothstep(0.55, 0.75, n);
   float phase = fract(t * growthRate);
-  float life = smoothstep(0.0, 0.2, phase) * smoothstep(1.0, 0.6, phase);
+  float life = smoothstep(0.0, 0.2, phase) * (1.0 - smoothstep(0.6, 1.0, phase));
   float pulse = 0.6 + 0.4 * sin(t * (0.6 + growthRate * 2.0));
   float energy = mix(0.7, 1.3, clamp(audio, 0.0, 1.0));
   return getPaletteColor(n + audio) * pattern * life * pulse * energy * uMyceliumGrowthOpacity;
@@ -1974,7 +1983,7 @@ uniform float uLaserAudioReact;
 
     // Soft edge with audio-reactive width
     float width = uLaserBeamWidth * (1.0 + audio * uLaserAudioReact * 0.5);
-    float beam = smoothstep(width, 0.0, perp) * inBeam;
+    float beam = (1.0 - smoothstep(0.0, width, perp)) * inBeam;
     float glow = exp(-perp / (width * 4.0)) * uLaserGlow * inBeam * 0.5;
 
     // Color with optional shift
@@ -2090,7 +2099,7 @@ uniform float uShapeBurstThickness;
 
     // Shape 0: Ring
     if (uShapeBurstShape < 0.5) {
-      shape = smoothstep(uShapeBurstThickness, 0.0, abs(dist - size * 0.5));
+      shape = (1.0 - smoothstep(0.0, uShapeBurstThickness, abs(dist - size * 0.5)));
     }
     // Shape 1: Circle (filled)
     else if (uShapeBurstShape < 1.5) {
@@ -2099,17 +2108,17 @@ uniform float uShapeBurstThickness;
     // Shape 2: Hexagon
     else if (uShapeBurstShape < 2.5) {
       float hex = sdHexagon(centered, size * 0.5);
-      shape = smoothstep(uShapeBurstThickness, 0.0, abs(hex));
+      shape = (1.0 - smoothstep(0.0, uShapeBurstThickness, abs(hex)));
     }
     // Shape 3: Star
     else if (uShapeBurstShape < 3.5) {
       float star = sdStar(centered, size * 0.5, 5, 2.5);
-      shape = smoothstep(uShapeBurstThickness, 0.0, abs(star));
+      shape = (1.0 - smoothstep(0.0, uShapeBurstThickness, abs(star)));
     }
     // Shape 4: Triangle
     else {
       float tri = sdEquilateralTriangle(centered, size * 0.5);
-      shape = smoothstep(uShapeBurstThickness, 0.0, abs(tri));
+      shape = (1.0 - smoothstep(0.0, uShapeBurstThickness, abs(tri)));
     }
 
     vec3 burstColor = getPaletteColor(fract(float(i) * 0.15 + age * 0.5));
@@ -2152,8 +2161,8 @@ uniform float uGridTunnelGlow;
     float gridX = fract(x * uGridTunnelGridSize * 0.1);
     float gridZ = fract(z * uGridTunnelGridSize * 0.1 - t * speed);
 
-    float lineX = smoothstep(uGridTunnelLineWidth, 0.0, min(gridX, 1.0 - gridX));
-    float lineZ = smoothstep(uGridTunnelLineWidth, 0.0, min(gridZ, 1.0 - gridZ));
+    float lineX = (1.0 - smoothstep(0.0, uGridTunnelLineWidth, min(gridX, 1.0 - gridX)));
+    float lineZ = (1.0 - smoothstep(0.0, uGridTunnelLineWidth, min(gridZ, 1.0 - gridZ)));
     float grid = max(lineX, lineZ);
 
     float fade = exp(-abs(y) * 3.0);
@@ -2176,7 +2185,7 @@ uniform float uGridTunnelGlow;
     float angleGrid = fract(angle / 6.28318 * uGridTunnelGridSize);
 
     float lineR = smoothstep(uGridTunnelLineWidth * 2.0, 0.0, min(z, 1.0 - z));
-    float lineA = smoothstep(uGridTunnelLineWidth, 0.0, min(angleGrid, 1.0 - angleGrid));
+    float lineA = (1.0 - smoothstep(0.0, uGridTunnelLineWidth, min(angleGrid, 1.0 - angleGrid)));
     float grid = max(lineR, lineA);
 
     float fade = 1.0 - smoothstep(0.0, 0.5, r);
@@ -2201,8 +2210,8 @@ uniform float uGridTunnelGlow;
     // Grid on surfaces
     float gridX = fract(scaled.x * uGridTunnelGridSize * 0.2);
     float gridY = fract(scaled.y * uGridTunnelGridSize * 0.2);
-    float gridLine = smoothstep(uGridTunnelLineWidth, 0.0, min(gridX, 1.0 - gridX));
-    gridLine = max(gridLine, smoothstep(uGridTunnelLineWidth, 0.0, min(gridY, 1.0 - gridY)));
+    float gridLine = (1.0 - smoothstep(0.0, uGridTunnelLineWidth, min(gridX, 1.0 - gridX)));
+    gridLine = max(gridLine, (1.0 - smoothstep(0.0, uGridTunnelLineWidth, min(gridY, 1.0 - gridY))));
 
     float fade = 1.0 - z;
 
@@ -2253,7 +2262,7 @@ uniform float uCellularGrowthOpacity;
   float pulse = sin(t * uCellularGrowthRate + id.x * 0.5 + id.y * 0.5) * 0.5 + 0.5;
   newState = mix(newState, pulse, audio * 0.5);
 
-  float d = smoothstep(0.2, 0.0, length(f - 0.5));
+  float d = (1.0 - smoothstep(0.0, 0.2, length(f - 0.5)));
   col += newState * d;
   col += d * 0.3 * (0.5 + 0.5 * sin(t * uCellularGrowthRate + neighbors));
 
@@ -2329,7 +2338,7 @@ uniform float uCrystallineOpacity;
 
     // Refraction effect
     float refract = d + uCrystallineRefraction * sin(t * 2.0 + i);
-    float facet = smoothstep(0.02, 0.0, abs(refract));
+    float facet = (1.0 - smoothstep(0.0, 0.02, abs(refract)));
 
     facets += facet;
 
@@ -2339,11 +2348,11 @@ uniform float uCrystallineOpacity;
   }
 
   // Core glow
-  float core = smoothstep(0.1, 0.0, length(p));
+  float core = (1.0 - smoothstep(0.0, 0.1, length(p)));
   col += getPaletteColor(audio + t * 0.05) * core * 0.5;
 
   // Edge glow
-  float edge = smoothstep(0.5, 0.45, max(abs(p.x), abs(p.y)));
+  float edge = (1.0 - smoothstep(0.45, 0.5, max(abs(p.x), abs(p.y))));
   col += getPaletteColor(edge + t * 0.1) * edge * 0.4;
 
   return col * uCrystallineOpacity * (1.0 + audio * 0.3);
@@ -2390,7 +2399,7 @@ uniform float uAudioDnaOpacity;
         pairSize *= (0.5 + 0.5 * sin(z * 10.0 + t * 2.0));
       }
 
-      float basePair = smoothstep(pairSize, 0.0, dist);
+      float basePair = (1.0 - smoothstep(0.0, pairSize, dist));
       float glow = smoothstep(pairSize * 2.5, 0.0, dist) * 0.4;
 
       float hue = (i / uAudioDnaSegments) + helix * 0.5 + t * 0.05;
@@ -2401,7 +2410,7 @@ uniform float uAudioDnaOpacity;
   }
 
   // Add connecting backbone
-  float backbone = smoothstep(0.02, 0.0, abs(p.x)) * smoothstep(1.0, 0.8, abs(p.y));
+  float backbone = (1.0 - smoothstep(0.0, 0.02, abs(p.x))) * (1.0 - smoothstep(0.8, 1.0, abs(p.y)));
   col += getPaletteColor(audio + t * 0.1) * backbone * 0.3;
 
   return col * uAudioDnaOpacity * (1.0 + audio * 0.5);
@@ -2433,15 +2442,19 @@ uniform float uLiquidMetalOpacity;
     wave += sin(p.x * 5.0 + phase * 1.5 - t * flow * 0.3) * sin(p.y * 6.0 + t * flow);
 
     // Metallic sheen
-    float sheen = abs(wave);
-    sheen = pow(sheen, 3.0 + uLiquidMetalShimmer * 2.0);
+    // Fixed 2026-12-03: pow(|wave|, 3..5) on a wave that rarely exceeds 0.5
+    // gave sheen ~1e-4 — pure black (user report 112). Normalize the wave
+    // into 0..1 and use a gentler exponent so the ridges actually light up.
+    float sheen = pow(clamp(abs(wave) * 0.6, 0.0, 1.0), 1.5 + uLiquidMetalShimmer);
 
     vec3 waveColor = getPaletteColor(sheen + audio * 0.2 + phase * 0.1);
     col += waveColor * sheen * (0.4 - i * 0.1);
   }
 
   // Add reflections
-  float reflect = smoothstep(0.5, 0.45, p.y) - smoothstep(0.5, 0.55, p.y);
+  // clamped >= 0: above the horizon both smoothsteps are 1, so the raw
+  // expression evaluated to -1 and SUBTRACTED light from the upper half.
+  float reflect = max(0.0, (1.0 - smoothstep(0.45, 0.5, p.y)) - smoothstep(0.5, 0.55, p.y));
   reflect *= (0.5 + 0.5 * sin(p.x * 20.0 + t * flow * 2.0));
   col += vec3(0.8, 0.9, 1.0) * reflect * 0.3;
 
@@ -2459,42 +2472,40 @@ uniform float uNeonCityscapeSpeed;
 uniform float uNeonCityscapeOpacity;
 `,
     functions: `vec3 neonCityscape(vec2 uv, float t, float audio) {
+  // Rewritten 2026-12-03: the original had broken neon math
+  // (1.0 - smoothstep*pulse washed the whole screen instead of lighting
+  // dots) plus an expression-edge reversed smoothstep the spec sweep can't
+  // normalize — audited pure black (16/16/16), user-confirmed scene 113.
   vec2 p = uv;
-
   vec3 col = vec3(0.0);
-
-  // Building silhouettes
-  float buildings = 0.0;
-  for (float i = 0.0; i < 10.0; i += 1.0) {
-    float x = (i + 0.5) / 10.0;
-    float h = hash21(vec2(i, 0.0)) * uNeonCityscapeDensity;
-    float building = smoothstep(0.02, 0.0, abs(p.x - x)) * step(p.y, h * 0.5);
-    buildings += building;
+  // skyline: hashed building heights per column
+  float cols = 24.0;
+  float ci = floor(p.x * cols);
+  float h = (0.15 + 0.55 * hash21(vec2(ci, 0.0))) * uNeonCityscapeDensity;
+  float fx = fract(p.x * cols);
+  float inBuilding = step(p.y, h) * step(0.06, fx) * step(fx, 0.94);
+  col += vec3(0.02, 0.02, 0.04) * inBuilding; // dark facade
+  // lit windows: hashed on/off with slow flicker
+  vec2 wgrid = vec2(p.x * cols, p.y * 60.0);
+  vec2 wcell = floor(wgrid);
+  vec2 wf = fract(wgrid);
+  float wHash = hash21(wcell + 5.0);
+  float window = step(0.35, wHash) * step(wHash, 0.85)
+    * step(0.25, wf.x) * step(wf.x, 0.75) * step(0.25, wf.y) * step(wf.y, 0.75);
+  float flicker = 0.6 + 0.4 * sin(t * (0.5 + wHash * 2.0) + wHash * 6.0);
+  col += getPaletteColor(0.15 + wHash * 0.5) * window * inBuilding * flicker * (0.7 + 0.5 * audio);
+  // neon signs: animated glow dots riding the skyline
+  for (float i = 0.0; i < 8.0; i += 1.0) {
+    float hx = hash21(vec2(i, 3.0));
+    float sx = (floor(hx * cols) + 0.5) / cols;
+    float sy = 0.08 + hash21(vec2(i, 7.0)) * 0.3 * clamp(uNeonCityscapeDensity, 0.1, 1.5);
+    vec2 lp = vec2(sx + sin(t * uNeonCityscapeSpeed + i) * 0.01, sy);
+    float d = length((p - lp) * vec2(4.0, 1.0));
+    float sz = 0.012 + 0.008 * sin(t * 2.0 + i * 1.7);
+    float glow = ((1.0 - smoothstep(0.0, sz, d))) + ((1.0 - smoothstep(0.0, sz * 4.0, d))) * 0.35;
+    float pulse = 0.65 + 0.35 * sin(t * 2.5 + i * 2.1);
+    col += getPaletteColor(0.8 + hx * 0.15) * glow * pulse;
   }
-
-  // Neon lights on buildings
-  for (float i = 0.0; i < 15.0; i += 1.0) {
-    float h = hash21(vec2(i, 1.0));
-    vec2 lightPos = vec2(h, hash21(vec2(2.0, i)) * 0.5 * uNeonCityscapeDensity);
-    lightPos.x += sin(t * uNeonCityscapeSpeed + i * 0.5) * 0.02;
-
-    float dist = length(p - lightPos);
-    float lightSize = 0.01 + 0.01 * sin(t * 2.0 + i);
-
-    // Neon glow with audio reactivity
-    float pulse = 0.5 + 0.5 * sin(t * 3.0 + i * 2.0);
-    pulse *= (1.0 + audio * 0.5);
-
-    float neon = smoothstep(lightSize, 0.0, dist) * pulse;
-    float neonGlow = smoothstep(lightSize * 3.0, 0.0, dist) * 0.3 * pulse;
-
-    vec3 neonColor = getPaletteColor(h + i * 0.07 + audio * 0.2);
-    col += neonColor * (neon + neonGlow);
-  }
-
-  // Add silhouette
-  col += vec3(0.1, 0.05, 0.05) * buildings * 0.5;
-
   return col * uNeonCityscapeOpacity * (1.0 + audio * 0.3);
 }`,
     mainCall: `  if (uNeonCityscapeEnabled > 0.5) color += neonCityscape(effectUv, uTime, low);
@@ -2525,7 +2536,7 @@ uniform float uCosmicNebulaOpacity;
     // Add audio-reactive turbulence
     noise += fbm((p + offset) * scale * (1.0 + turbulence) + t * 0.1 + audio) * turbulence;
 
-    float cloud = smoothstep(0.3, 0.5, noise) * smoothstep(0.7, 0.5, noise);
+    float cloud = smoothstep(0.3, 0.5, noise) * (1.0 - smoothstep(0.5, 0.7, noise));
 
     vec3 cloudColor = getPaletteColor(noise * 0.3 + i * 0.15 + t * 0.02);
     col += cloudColor * cloud * (0.3 - i * 0.05);
@@ -2537,7 +2548,7 @@ uniform float uCosmicNebulaOpacity;
     vec2 starPos = vec2(hash21(vec2(i, 3.0)), hash21(vec2(4.0, i)));
     float starSize = hash21(vec2(5.0, i)) * 0.002 + 0.001;
     float dist = length(p - starPos);
-    stars += smoothstep(starSize, 0.0, dist) * (0.5 + 0.5 * sin(t * 2.0 + i * 3.0));
+    stars += (1.0 - smoothstep(0.0, starSize, dist)) * (0.5 + 0.5 * sin(t * 2.0 + i * 3.0));
   }
 
   col += vec3(1.0) * stars;
@@ -2578,7 +2589,7 @@ uniform float uSonicRainOpacity;
     float dropSize = 0.005 + audio * 0.003;
 
     // Rain drop
-    float drop = smoothstep(dropSize, 0.0, dist);
+    float drop = (1.0 - smoothstep(0.0, dropSize, dist));
     float trail = smoothstep(dropSize * 3.0, 0.0, dist) * 0.4 * (1.0 - y);
 
     // Color based on position and audio
@@ -2594,7 +2605,7 @@ uniform float uSonicRainOpacity;
     float rippleStrength = (audio - 0.7) / 0.3;
     float ripplePhase = t * 2.0;
     float r = length(p - 0.5);
-    ripple = smoothstep(0.3, 0.25, abs(r - fract(ripplePhase) * 0.4)) * rippleStrength;
+    ripple = (1.0 - smoothstep(0.25, 0.3, abs(r - fract(ripplePhase) * 0.4))) * rippleStrength;
     col += vec3(0.8, 0.9, 1.0) * ripple * 0.5;
   }
 
@@ -2654,8 +2665,8 @@ uniform float uMorphingGeometryOpacity;
     shapeDist += sin(shapeDist * (10.0 + complexity * 5.0) + t * 2.0 + i) * audio * 0.05;
 
     // Edge glow
-    float edge = smoothstep(0.02, 0.0, abs(shapeDist - 0.5 - complexity * 0.1));
-    float glow = smoothstep(0.1, 0.0, abs(shapeDist - 0.5 - complexity * 0.1)) * 0.3;
+    float edge = (1.0 - smoothstep(0.0, 0.02, abs(shapeDist - 0.5 - complexity * 0.1)));
+    float glow = (1.0 - smoothstep(0.0, 0.1, abs(shapeDist - 0.5 - complexity * 0.1))) * 0.3;
 
     // Weight based on morph position
     float weight = 1.0 - abs(i - morphPhase);
@@ -2707,7 +2718,7 @@ uniform float uUrbanRhythmOpacity;
     float dist = length(p - lightCenter);
 
     float lightSize = 0.03 + flicker * 0.02;
-    float lightGlow = smoothstep(lightSize, 0.0, dist);
+    float lightGlow = (1.0 - smoothstep(0.0, lightSize, dist));
     float lightHalo = smoothstep(lightSize * 3.0, 0.0, dist) * 0.3;
 
     vec3 lightColor = getPaletteColor(h + beat * 0.3 + i * 0.1);
@@ -2717,7 +2728,7 @@ uniform float uUrbanRhythmOpacity;
   // Add beat pulse circles
   for (float i = 0.0; i < 3.0; i += 1.0) {
     float pulsePhase = t * bpm * 0.3 + i * 2.0;
-    float pulseRing = smoothstep(0.05, 0.04, abs(length(p - 0.5) - fract(pulsePhase) * 0.4));
+    float pulseRing = (1.0 - smoothstep(0.04, 0.05, abs(length(p - 0.5) - fract(pulsePhase) * 0.4)));
     col += getPaletteColor(audio + i * 0.2 + t * 0.05) * pulseRing * beat * 0.5;
   }
 
@@ -2755,8 +2766,8 @@ uniform float uCrimsonVeilOpacity;
     float darkFactor = 1.0 - darkness * (0.5 + audio * 0.5);
 
     // Crimson color with variations
-    vec3 crimson = vec3(0.8, 0.1, 0.2);
-    crimson = mix(crimson, vec3(0.3, 0.0, 0.05), fabric * darkFactor);
+    vec3 crimson = getPaletteColor(0.8);
+    crimson = mix(crimson, getPaletteColor(0.15), fabric * darkFactor);
 
     // Add blood-like dripping effect
     float drip = sin(p.y * 10.0 + t * flow * 0.5 + p.x * 5.0);
@@ -2764,7 +2775,7 @@ uniform float uCrimsonVeilOpacity;
 
     // Layer with depth
     float alpha = smoothstep(0.3, 0.7, fabric) * (1.0 - i * 0.2);
-    col += crimson * alpha + vec3(0.6, 0.05, 0.1) * drip * alpha;
+    col += crimson * alpha + getPaletteColor(0.65) * drip * alpha;
   }
 
   // Add subtle texture
@@ -2813,22 +2824,22 @@ uniform float uVictorianCryptOpacity;
     float archShape = min(arch, archTop);
 
     // Dark stone color with decay
-    vec3 stone = vec3(0.2, 0.15, 0.2);
-    stone = mix(stone, vec3(0.05, 0.05, 0.08), decay * 0.7);
+    vec3 stone = getPaletteColor(0.25) * 0.6;
+    stone = mix(stone, getPaletteColor(0.05) * 0.4, decay * 0.7);
 
     // Audio-reactive glow
     float glow = smoothstep(archSize * 0.8, 0.0, length(p - archCenter)) * audio * 0.3;
-    col += stone * archShape + vec3(0.3, 0.1, 0.2) * glow * (1.0 - decay * 0.5);
+    col += stone * archShape + getPaletteColor(0.5) * glow * (1.0 - decay * 0.5);
   }
 
   // Add vaulted ceiling pattern
   float vault = 0.0;
   for (float i = 0.0; i < 3.0; i++) {
     float vaultAngle = t * 0.1 + i * 1.0;
-    float vaultLine = smoothstep(0.02, 0.0, abs(p.y - 0.5 - sin(p.x * 3.0 + vaultAngle) * 0.1));
+    float vaultLine = (1.0 - smoothstep(0.0, 0.02, abs(p.y - 0.5 - sin(p.x * 3.0 + vaultAngle) * 0.1)));
     vault += vaultLine * (0.3 + i * 0.1);
   }
-  col += vec3(0.15, 0.1, 0.15) * vault * (1.0 - decay * 0.3);
+  col += getPaletteColor(0.3) * 0.5 * vault * (1.0 - decay * 0.3);
 
   return col * uVictorianCryptOpacity * (1.0 + audio * 0.2);
 }`,
@@ -2863,15 +2874,15 @@ uniform float uSpectralApparitionOpacity;
     float ghostHeight = 0.4 + i * 0.05;
     float ghostWidth = 0.08 + sin(t + i) * 0.02;
 
-    float distX = smoothstep(ghostWidth, 0.0, abs(p.x - ghostPos.x - drift));
-    float distY = smoothstep(ghostHeight, 0.0, abs(p.y - ghostPos.y));
+    float distX = (1.0 - smoothstep(0.0, ghostWidth, abs(p.x - ghostPos.x - drift)));
+    float distY = (1.0 - smoothstep(0.0, ghostHeight, abs(p.y - ghostPos.y)));
 
     // Fade at bottom
     float bottomFade = smoothstep(-ghostHeight * 0.5, 0.0, p.y - ghostPos.y);
 
     // Ethereal color
-    vec3 ghostColor = vec3(0.7, 0.7, 0.9);
-    ghostColor = mix(ghostColor, vec3(0.4, 0.4, 0.6), fade * 0.5);
+    vec3 ghostColor = getPaletteColor(0.8);
+    ghostColor = mix(ghostColor, getPaletteColor(0.45), fade * 0.5);
 
     // Audio-reactive intensity
     float intensity = 1.0 + audio * 0.5;
@@ -2887,9 +2898,9 @@ uniform float uSpectralApparitionOpacity;
   for (float i = 0.0; i < 3.0; i++) {
     float mistX = sin(t * 0.2 + i * 1.7) * 0.5;
     float mistY = 0.5 + cos(t * 0.15 + i * 1.9) * 0.4;
-    mist += smoothstep(0.3, 0.0, length(p - vec2(mistX, mistY))) * 0.2;
+    mist += (1.0 - smoothstep(0.0, 0.3, length(p - vec2(mistX, mistY)))) * 0.2;
   }
-  col += vec3(0.6, 0.6, 0.8) * mist * (1.0 - fade * 0.5);
+  col += getPaletteColor(0.65) * mist * (1.0 - fade * 0.5);
 
   return col * uSpectralApparitionOpacity * (1.0 + audio * 0.4);
 }`,
@@ -2923,23 +2934,23 @@ uniform float uGothicCobwebsOpacity;
     // Web spokes
     float spokeAngleDiff = mod(abs(angle - spokeAngle), 6.28318);
     float spokeAngleDiff2 = min(spokeAngleDiff, 6.28318 - spokeAngleDiff);
-    float spoke = smoothstep(0.03, 0.0, spokeAngleDiff2) * smoothstep(0.4, 0.45, toCenter) * smoothstep(0.0, 0.05, toCenter);
+    float spoke = (1.0 - smoothstep(0.0, 0.03, spokeAngleDiff2)) * smoothstep(0.4, 0.45, toCenter) * smoothstep(0.0, 0.05, toCenter);
 
     // Web rings
     float ringPhase = (i + 1.0) * 0.07;
-    float ring = smoothstep(0.003, 0.0, abs(toCenter - ringPhase - sin(t * 0.1 + i * 0.3) * 0.01));
+    float ring = (1.0 - smoothstep(0.0, 0.003, abs(toCenter - ringPhase - sin(t * 0.1 + i * 0.3) * 0.01)));
 
     // Dew drops on webs
     float dropX = cos(spokeAngle) * ringPhase;
     float dropY = sin(spokeAngle) * ringPhase;
-    float drop = smoothstep(0.015, 0.0, length(p - center - vec2(dropX, dropY)));
+    float drop = (1.0 - smoothstep(0.0, 0.015, length(p - center - vec2(dropX, dropY))));
 
     // Web color
-    vec3 webColor = vec3(0.85, 0.85, 0.9);
-    webColor = mix(webColor, vec3(0.3, 0.25, 0.35), decay * 0.6);
+    vec3 webColor = getPaletteColor(0.75);
+    webColor = mix(webColor, getPaletteColor(0.3), decay * 0.6);
 
     // Dew drop glow
-    vec3 dewColor = vec3(0.9, 0.95, 1.0);
+    vec3 dewColor = getPaletteColor(0.95);
 
     webs += spoke * 0.5 + ring * 0.5 + drop * 0.8;
 
@@ -2954,13 +2965,13 @@ uniform float uGothicCobwebsOpacity;
     float dustX = hash21(vec2(i, 0.0));
     float dustY = hash21(vec2(0.0, i));
     vec2 dustPos = vec2(dustX, dustY);
-    dust += smoothstep(0.005, 0.0, length(p - dustPos));
+    dust += (1.0 - smoothstep(0.0, 0.005, length(p - dustPos)));
   }
-  col += vec3(0.7, 0.7, 0.8) * dust * 0.1 * (1.0 - decay * 0.8);
+  col += getPaletteColor(0.7) * dust * 0.1 * (1.0 - decay * 0.8);
 
   // Audio-reactive vibration
   float vibration = sin(angle * 20.0 + t * 10.0) * audio * 0.02;
-  webs += smoothstep(0.01, 0.0, abs(vibration));
+  webs += (1.0 - smoothstep(0.0, 0.01, abs(vibration)));
 
   return col * uGothicCobwebsOpacity * (1.0 + audio * 0.2);
 }`,
@@ -2988,28 +2999,28 @@ uniform float uBloodMoonRiseOpacity;
   float toMoon = length(p - moonCenter);
 
   // Blood moon
-  float moon = smoothstep(0.12, 0.11, toMoon) - smoothstep(0.12, 0.125, toMoon);
+  float moon = (1.0 - smoothstep(0.11, 0.12, toMoon)) - smoothstep(0.12, 0.125, toMoon);
 
   // Eclipse effect
   vec2 moonDir = p - moonCenter;
   float eclipseShadow = smoothstep(0.12 - eclipse * 0.08, 0.13 - eclipse * 0.08, toMoon - sin(atan(moonDir.y, moonDir.x) * 3.0) * 0.02 * eclipse);
 
   // Blood color
-  vec3 bloodMoon = vec3(0.8, 0.1, 0.15);
-  bloodMoon = mix(bloodMoon, vec3(0.3, 0.0, 0.05), eclipse * 0.7);
+  vec3 bloodMoon = getPaletteColor(0.85);
+  bloodMoon = mix(bloodMoon, getPaletteColor(0.15), eclipse * 0.7);
 
   // Crater texture
   float craters = 0.0;
   for (float i = 0.0; i < 8.0; i++) {
     float craterX = cos(i * 0.785) * 0.05;
     float craterY = sin(i * 0.785) * 0.05;
-    float crater = smoothstep(0.015, 0.01, length(p - moonCenter - vec2(craterX, craterY)));
+    float crater = (1.0 - smoothstep(0.01, 0.015, length(p - moonCenter - vec2(craterX, craterY))));
     craters += crater * 0.3;
   }
 
   // Moon glow
-  float moonGlow = smoothstep(0.15, 0.0, toMoon) * glow;
-  vec3 glowColor = vec3(0.7, 0.2, 0.3);
+  float moonGlow = (1.0 - smoothstep(0.0, 0.15, toMoon)) * glow;
+  vec3 glowColor = getPaletteColor(0.7);
 
   // Audio-reactive pulse
   float pulse = 1.0 + audio * 0.3;
@@ -3020,14 +3031,14 @@ uniform float uBloodMoonRiseOpacity;
   for (float i = 0.0; i < 10.0; i++) {
     float spikeX = i * 0.1 + 0.05;
     float spikeHeight = 0.15 + hash21(vec2(i, 0.0)) * 0.1 + sin(t * 0.05 + i * 0.5) * 0.02;
-    float spike = smoothstep(0.02, 0.0, abs(p.x - spikeX)) * smoothstep(0.0, 0.05, p.y - spikeHeight);
+    float spike = (1.0 - smoothstep(0.0, 0.02, abs(p.x - spikeX))) * smoothstep(0.0, 0.05, p.y - spikeHeight);
     landscape += spike;
   }
 
   col += bloodMoon * moon * (1.0 - craters * 0.5);
   col += glowColor * moonGlow * pulse;
   col += glowColor * pulseGlow;
-  col += vec3(0.05, 0.05, 0.08) * landscape;
+  col += getPaletteColor(0.1) * 0.35 * landscape;
 
   return col * uBloodMoonRiseOpacity * (1.0 + audio * 0.2);
 }`,
@@ -3065,21 +3076,21 @@ uniform float uCandlelightVigilOpacity;
     float flame = smoothstep(0.04 * flameFlicker, 0.0, flameDist) * smoothstep(0.0, 0.02, toFlame.y + 0.02);
 
     // Flame color gradient
-    vec3 flameBase = vec3(1.0, 0.6, 0.1);
-    vec3 flameTip = vec3(1.0, 0.9, 0.4);
+    vec3 flameBase = getPaletteColor(0.85);
+    vec3 flameTip = getPaletteColor(1.0);
     vec3 flameColor = mix(flameBase, flameTip, smoothstep(0.0, 0.04, flameDist));
 
     // Flame glow
-    float flameGlow = smoothstep(0.08, 0.0, flameDist) * 0.5;
+    float flameGlow = (1.0 - smoothstep(0.0, 0.08, flameDist)) * 0.5;
 
     // Candle body
-    float candle = smoothstep(0.015, 0.01, abs(p.x - candlePos.x)) * smoothstep(candlePos.y + 0.15, candlePos.y, p.y);
-    vec3 candleColor = vec3(0.9, 0.85, 0.7);
-    candleColor = mix(candleColor, vec3(0.3, 0.25, 0.2), decay * 0.7);
+    float candle = (1.0 - smoothstep(0.01, 0.015, abs(p.x - candlePos.x))) * smoothstep(candlePos.y + 0.15, candlePos.y, p.y);
+    vec3 candleColor = getPaletteColor(0.65);
+    candleColor = mix(candleColor, getPaletteColor(0.25), decay * 0.7);
 
     // Wax drip
     float dripX = candlePos.x + sin(t * 0.5 + i * 2.0) * 0.005;
-    float drip = smoothstep(0.005, 0.0, abs(p.x - dripX)) * smoothstep(candlePos.y - 0.1, candlePos.y - 0.08, p.y);
+    float drip = (1.0 - smoothstep(0.0, 0.005, abs(p.x - dripX))) * smoothstep(candlePos.y - 0.1, candlePos.y - 0.08, p.y);
 
     col += flameColor * flame;
     col += flameColor * flameGlow;
@@ -3096,9 +3107,9 @@ uniform float uCandlelightVigilOpacity;
   for (float i = 0.0; i < 3.0; i++) {
     float smokeX = -0.4 + i * 0.2 + sin(t * 0.3 + i * 0.7) * 0.05;
     float smokeY = 0.5 + t * 0.1 + i * 0.2;
-    smoke += smoothstep(0.1, 0.0, length(p - vec2(smokeX, smokeY))) * 0.1;
+    smoke += (1.0 - smoothstep(0.0, 0.1, length(p - vec2(smokeX, smokeY)))) * 0.1;
   }
-  col += vec3(0.2, 0.15, 0.1) * smoke * (1.0 - decay * 0.6);
+  col += getPaletteColor(0.35) * 0.6 * smoke * (1.0 - decay * 0.6);
 
   return col * uCandlelightVigilOpacity * (1.0 + audio * 0.3);
 }`,
@@ -3133,25 +3144,25 @@ uniform float uGargoylesAwakeOpacity;
       float radius = 0.08 + sin(j * 0.8 + i) * 0.02;
       float offsetX = cos(angle) * radius;
       float offsetY = sin(angle) * radius * 0.6;
-      body += smoothstep(0.03, 0.01, length(p - gargoylePos - vec2(offsetX, offsetY)));
+      body += (1.0 - smoothstep(0.01, 0.03, length(p - gargoylePos - vec2(offsetX, offsetY))));
     }
 
     // Wings
     float wingAngle = -0.5 + sin(t * 0.2 * animation + i) * 0.3;
-    float wingL = smoothstep(0.02, 0.01, length(p - gargoylePos - vec2(cos(wingAngle) * 0.12, sin(wingAngle) * 0.05)));
-    float wingR = smoothstep(0.02, 0.01, length(p - gargoylePos - vec2(cos(-wingAngle) * 0.12, sin(-wingAngle) * 0.05)));
+    float wingL = (1.0 - smoothstep(0.01, 0.02, length(p - gargoylePos - vec2(cos(wingAngle) * 0.12, sin(wingAngle) * 0.05))));
+    float wingR = (1.0 - smoothstep(0.01, 0.02, length(p - gargoylePos - vec2(cos(-wingAngle) * 0.12, sin(-wingAngle) * 0.05))));
 
     // Eyes
     float eyeX = gargoylePos.x + 0.02 * sin(t * 0.5 * animation);
     float eyeY = gargoylePos.y - 0.02;
-    float eye = smoothstep(0.008, 0.005, length(p - vec2(eyeX, eyeY)));
+    float eye = (1.0 - smoothstep(0.005, 0.008, length(p - vec2(eyeX, eyeY))));
 
     // Stone color
-    vec3 stoneColor = vec3(0.15, 0.12, 0.15);
-    vec3 eyeColor = vec3(0.8, 0.1, 0.2);
+    vec3 stoneColor = getPaletteColor(0.2) * 0.6;
+    vec3 eyeColor = getPaletteColor(0.9);
 
     // Shadow
-    float shadowDist = smoothstep(0.15, 0.0, length(p - gargoylePos - vec2(0.0, 0.1)));
+    float shadowDist = (1.0 - smoothstep(0.0, 0.15, length(p - gargoylePos - vec2(0.0, 0.1))));
     vec3 shadowColor = vec3(0.0, 0.0, 0.0) * shadowDist * shadow;
 
     col += stoneColor * (body + wingL + wingR);
@@ -3161,7 +3172,7 @@ uniform float uGargoylesAwakeOpacity;
 
   // Background texture
   float texture = hash21(floor(p * 30.0)) * 0.05;
-  col += vec3(0.05, 0.05, 0.08) + texture;
+  col += getPaletteColor(0.1) * 0.4 + texture;
 
   return col * uGargoylesAwakeOpacity * (1.0 + audio * 0.4);
 }`,
@@ -3184,7 +3195,7 @@ uniform float uCryptShadowsOpacity;
   vec3 col = vec3(0.0);
 
   // Deep darkness
-  col += vec3(0.02, 0.02, 0.04);
+  col += getPaletteColor(0.05) * 0.15;
 
   // Moving shadows
   for (float i = 0.0; i < depth * 5.0; i++) {
@@ -3202,7 +3213,7 @@ uniform float uCryptShadowsOpacity;
     float shadowDist = length(p - shadowPos);
 
     // Shadow shape
-    float shadowShape = smoothstep(shadowSize, 0.0, shadowDist);
+    float shadowShape = (1.0 - smoothstep(0.0, shadowSize, shadowDist));
 
     // Shadow wisps
     float wisp = 0.0;
@@ -3210,7 +3221,7 @@ uniform float uCryptShadowsOpacity;
       float wispAngle = j * 2.094 + t * 0.5;
       float wispX = cos(wispAngle) * shadowSize * 0.5;
       float wispY = sin(wispAngle) * shadowSize * 0.5;
-      wisp += smoothstep(0.03, 0.0, length(p - shadowPos - vec2(wispX, wispY)));
+      wisp += (1.0 - smoothstep(0.0, 0.03, length(p - shadowPos - vec2(wispX, wispY))));
     }
 
     // Dark shadow color
@@ -3226,12 +3237,12 @@ uniform float uCryptShadowsOpacity;
   // Crypt pillars
   for (float i = 0.0; i < 6.0; i++) {
     float pillarX = 0.1 + i * 0.15;
-    float pillar = smoothstep(0.03, 0.0, abs(p.x - pillarX)) * smoothstep(0.0, 0.8, p.y);
+    float pillar = (1.0 - smoothstep(0.0, 0.03, abs(p.x - pillarX))) * smoothstep(0.0, 0.8, p.y);
 
     // Pillar texture
     float pillarTexture = sin(p.y * 20.0 + i) * 0.02;
 
-    vec3 pillarColor = vec3(0.03, 0.03, 0.05) + pillarTexture;
+    vec3 pillarColor = getPaletteColor(0.1) * 0.25 + pillarTexture;
     col += pillarColor * pillar;
   }
 
@@ -3239,9 +3250,9 @@ uniform float uCryptShadowsOpacity;
   for (float i = 0.0; i < 2.0; i++) {
     float beamAngle = 0.5 + sin(t * 0.1 + i * 1.5) * 0.3;
     float beamWidth = 0.05 + audio * 0.03;
-    float beam = smoothstep(beamWidth, 0.0, abs(p.x - 0.5 - sin(p.y * 0.5 + t * 0.05 + i) * 0.1));
+    float beam = (1.0 - smoothstep(0.0, beamWidth, abs(p.x - 0.5 - sin(p.y * 0.5 + t * 0.05 + i) * 0.1)));
 
-    vec3 beamColor = vec3(0.1, 0.08, 0.12) * (0.3 + audio * 0.3);
+    vec3 beamColor = getPaletteColor(0.3) * 0.35 * (0.3 + audio * 0.3);
     col += beamColor * beam * (1.0 - depth * 0.5);
   }
 
@@ -3279,19 +3290,19 @@ uniform float uGothicRoseOpacity;
       float petalX = cos(petalAngle) * petalSize;
       float petalY = sin(petalAngle) * petalSize * 0.7;
 
-      float petal = smoothstep(0.02, 0.01, length(p - rosePos - vec2(petalX, petalY)));
+      float petal = (1.0 - smoothstep(0.01, 0.02, length(p - rosePos - vec2(petalX, petalY))));
       rose += petal;
     }
 
     // Rose center
-    float center = smoothstep(0.015, 0.01, length(p - rosePos));
+    float center = (1.0 - smoothstep(0.01, 0.015, length(p - rosePos)));
 
     // Dark rose color
-    vec3 roseColor = vec3(0.3, 0.05, 0.1);
-    roseColor = mix(roseColor, vec3(0.1, 0.02, 0.05), decay * 0.8);
+    vec3 roseColor = getPaletteColor(0.55);
+    roseColor = mix(roseColor, getPaletteColor(0.1), decay * 0.8);
 
     // Center color
-    vec3 centerColor = vec3(0.4, 0.1, 0.15);
+    vec3 centerColor = getPaletteColor(0.75);
 
     // Thorns
     float thornCount = thorns * 3.0;
@@ -3300,9 +3311,9 @@ uniform float uGothicRoseOpacity;
       float thornDist = 0.08;
       float thornX = rosePos.x + cos(thornAngle) * thornDist;
       float thornY = rosePos.y + sin(thornAngle) * thornDist;
-      float thorn = smoothstep(0.005, 0.002, length(p - vec2(thornX, thornY)));
+      float thorn = (1.0 - smoothstep(0.002, 0.005, length(p - vec2(thornX, thornY))));
 
-      col += vec3(0.15, 0.1, 0.12) * thorn;
+      col += getPaletteColor(0.3) * 0.5 * thorn;
     }
 
     // Falling petals
@@ -3310,7 +3321,7 @@ uniform float uGothicRoseOpacity;
     for (float j = 0.0; j < decay * 5.0; j++) {
       float petalFallX = roseX + sin(t * 0.3 + j * 0.8) * 0.1;
       float petalFallY = roseY + 0.2 + fract(t * 0.2 + j * 0.5) * 0.5;
-      float petalFall = smoothstep(0.015, 0.01, length(p - vec2(petalFallX, petalFallY)));
+      float petalFall = (1.0 - smoothstep(0.01, 0.015, length(p - vec2(petalFallX, petalFallY))));
       fallingPetals += petalFall;
     }
 
@@ -3324,9 +3335,9 @@ uniform float uGothicRoseOpacity;
   for (float i = 0.0; i < 10.0; i++) {
     float vineY = i * 0.1;
     float vineX = sin(vineY * 10.0 + t * 0.05) * 0.1;
-    vine += smoothstep(0.008, 0.004, abs(p.x - vineX - 0.5)) * smoothstep(0.05, 0.0, abs(p.y - vineY));
+    vine += (1.0 - smoothstep(0.004, 0.008, abs(p.x - vineX - 0.5))) * (1.0 - smoothstep(0.0, 0.05, abs(p.y - vineY)));
   }
-  col += vec3(0.1, 0.08, 0.1) * vine;
+  col += getPaletteColor(0.2) * 0.5 * vine;
 
   return col * uGothicRoseOpacity * (1.0 + audio * 0.2);
 }`,
@@ -3359,10 +3370,10 @@ uniform float uEternalDarknessOpacity;
 
     // Faint gothic symbols
     float symbolSize = 0.02 + i * 0.003;
-    float symbol = smoothstep(symbolSize, 0.0, length(p - tracePos));
+    float symbol = (1.0 - smoothstep(0.0, symbolSize, length(p - tracePos)));
 
     // Very dark color
-    vec3 traceColor = vec3(0.02, 0.015, 0.02);
+    vec3 traceColor = getPaletteColor(0.1) * 0.15;
 
     // Audio-reactive visibility
     float visibility = 0.1 + audio * 0.9;
@@ -3375,15 +3386,15 @@ uniform float uEternalDarknessOpacity;
   for (float i = 0.0; i < 3.0; i++) {
     float fogX = sin(t * 0.05 + i * 1.3) * 0.5;
     float fogY = 0.5 + cos(t * 0.03 + i * 1.7) * 0.4;
-    fog += smoothstep(0.3, 0.0, length(p - vec2(fogX, fogY))) * 0.05;
+    fog += (1.0 - smoothstep(0.0, 0.3, length(p - vec2(fogX, fogY)))) * 0.05;
   }
-  col += vec3(0.01, 0.01, 0.02) * fog * (1.0 - voidParam * 0.8);
+  col += getPaletteColor(0.05) * 0.2 * fog * (1.0 - voidParam * 0.8);
 
   // Occasional flash of gothic element
   float flash = smoothstep(0.995, 1.0, sin(t * 0.5 + audio * 2.0));
   vec2 flashPos = vec2(0.5, 0.5);
-  float flashElement = smoothstep(0.1, 0.0, length(p - flashPos)) * flash;
-  col += vec3(0.1, 0.05, 0.1) * flashElement * (1.0 - voidParam * 0.5);
+  float flashElement = (1.0 - smoothstep(0.0, 0.1, length(p - flashPos))) * flash;
+  col += getPaletteColor(0.4) * 0.4 * flashElement * (1.0 - voidParam * 0.5);
 
   return col * uEternalDarknessOpacity * (1.0 + audio * 0.1);
 }`,
@@ -3426,16 +3437,11 @@ uniform float uPixelDustOpacity;
     float brightness = hash21(vec2(i, t * 0.5));
 
     // 8-bit color palette
-    vec3 pixelColor;
     float colorIndex = hash21(vec2(i, 0.0));
-    if (colorIndex < 0.2) pixelColor = vec3(1.0, 0.2, 0.2);
-    else if (colorIndex < 0.4) pixelColor = vec3(0.2, 1.0, 0.2);
-    else if (colorIndex < 0.6) pixelColor = vec3(0.2, 0.2, 1.0);
-    else if (colorIndex < 0.8) pixelColor = vec3(1.0, 1.0, 0.2);
-    else pixelColor = vec3(1.0, 1.0, 1.0);
+    vec3 pixelColor = getPaletteColor(colorIndex * 0.75 + 0.2);
 
     // Pixel shape
-    float pixel = smoothstep(pixelSize, 0.0, length(pixelatedUV - pixelatedPos));
+    float pixel = (1.0 - smoothstep(0.0, pixelSize, length(pixelatedUV - pixelatedPos)));
 
     // Audio-reactive intensity
     float intensity = 0.3 + audio * 0.7 + brightness * 0.2;
@@ -3465,7 +3471,7 @@ uniform float uRetroStarfieldOpacity;
   float speed = uRetroStarfieldSpeed;
   float starSize = uRetroStarfieldSize;
 
-  vec3 col = vec3(0.0, 0.0, 0.05);
+  vec3 col = getPaletteColor(0.05) * 0.2;
 
   // Multiple layers of stars
   for (float layer = 0.0; layer < 3.0; layer++) {
@@ -3488,14 +3494,10 @@ uniform float uRetroStarfieldOpacity;
       float brightness = 0.5 + 0.5 * sin(t * 2.0 + i + layer);
 
       // Star color (retro palette)
-      vec3 starColor;
-      float colorIndex = hash21(vec2(i, layer));
-      if (colorIndex < 0.33) starColor = vec3(1.0, 1.0, 1.0);
-      else if (colorIndex < 0.66) starColor = vec3(1.0, 0.8, 0.6);
-      else starColor = vec3(0.8, 0.8, 1.0);
+      vec3 starColor = getPaletteColor(0.8 + hash21(vec2(i, layer)) * 0.2);
 
       // Star shape (pixel)
-      float star = smoothstep(starSize, 0.0, length(p - pixelatedPos));
+      float star = (1.0 - smoothstep(0.0, starSize, length(p - pixelatedPos)));
 
       // Audio-reactive brightness
       float audioBoost = audio * 0.5;
@@ -3545,13 +3547,7 @@ uniform float u8BitGridPixelSize;
   float cellAnimation = sin(t * gridSpeed + grid.x + grid.y) * 0.5 + 0.5;
 
   // Retro color palette
-  vec3 gridColor;
-  float colorIndex = hash21(grid);
-  if (colorIndex < 0.2) gridColor = vec3(1.0, 0.0, 0.0);
-  else if (colorIndex < 0.4) gridColor = vec3(0.0, 1.0, 0.0);
-  else if (colorIndex < 0.6) gridColor = vec3(0.0, 0.0, 1.0);
-  else if (colorIndex < 0.8) gridColor = vec3(1.0, 1.0, 0.0);
-  else gridColor = vec3(1.0, 1.0, 1.0);
+  vec3 gridColor = getPaletteColor(hash21(grid));
 
   // Cell fill
   float cellFill = cellPattern * cellAnimation;
@@ -3560,7 +3556,7 @@ uniform float u8BitGridPixelSize;
   float audioIntensity = audio * 0.7;
 
   // Grid line color
-  vec3 lineColor = vec3(0.3, 0.3, 0.3);
+  vec3 lineColor = getPaletteColor(0.5) * 0.4;
 
   col += gridColor * cellFill * 0.3;
   col += lineColor * gridLine * 0.5;
@@ -3613,17 +3609,15 @@ uniform float uArcadeInvadersOpacity;
     vec2 localUV = (cell - vec2(invaderCenterX, invaderCenterY)) * 10.0;
 
     // Simple invader shape
-    float body = smoothstep(0.3, 0.0, abs(localUV.x)) * smoothstep(0.4, 0.0, abs(localUV.y));
-    float arms = smoothstep(0.2, 0.0, abs(abs(localUV.x) - 0.8)) * smoothstep(0.2, 0.0, abs(localUV.y - 0.6));
-    float legs = smoothstep(0.15, 0.0, abs(abs(localUV.x) - 0.5)) * smoothstep(0.2, 0.0, abs(localUV.y + 0.7));
+    float body = (1.0 - smoothstep(0.0, 0.3, abs(localUV.x))) * (1.0 - smoothstep(0.0, 0.4, abs(localUV.y)));
+    float arms = (1.0 - smoothstep(0.0, 0.2, abs(abs(localUV.x) - 0.8))) * (1.0 - smoothstep(0.0, 0.2, abs(localUV.y - 0.6)));
+    float legs = (1.0 - smoothstep(0.0, 0.15, abs(abs(localUV.x) - 0.5))) * (1.0 - smoothstep(0.0, 0.2, abs(localUV.y + 0.7)));
 
     float invaderShape = max(body, max(arms, legs));
 
     // Invader color
-    vec3 invaderColor;
     float colorIndex = hash21(vec2(i, t));
-    if (colorIndex < 0.5) invaderColor = vec3(0.0, 1.0, 0.0);
-    else invaderColor = vec3(1.0, 0.0, 0.0);
+    vec3 invaderColor = colorIndex < 0.5 ? getPaletteColor(0.35) : getPaletteColor(0.85);
 
     // Animation
     float wave = sin(t * 3.0 + i) * 0.1;
@@ -3636,7 +3630,7 @@ uniform float uArcadeInvadersOpacity;
 
   // Background grid
   float bgGrid = step(0.95, fract(p.x / gridSize)) + step(0.95, fract(p.y / gridSize));
-  col += vec3(0.1, 0.1, 0.15) * bgGrid;
+  col += getPaletteColor(0.15) * 0.6 * bgGrid;
 
   return col * uArcadeInvadersOpacity * (1.0 + audio * 0.4);
 }`,
@@ -3671,16 +3665,11 @@ uniform float uPowerUpPulseOpacity;
 
     // Orb glow
     float orbGlow = smoothstep(orbSize * 2.0, 0.0, toOrb);
-    float orbCore = smoothstep(orbSize, 0.0, toOrb);
+    float orbCore = (1.0 - smoothstep(0.0, orbSize, toOrb));
 
     // Power-up colors
-    vec3 orbColor;
     float colorIndex = i / 5.0;
-    if (colorIndex < 0.2) orbColor = vec3(1.0, 0.0, 0.0);
-    else if (colorIndex < 0.4) orbColor = vec3(1.0, 1.0, 0.0);
-    else if (colorIndex < 0.6) orbColor = vec3(0.0, 1.0, 0.0);
-    else if (colorIndex < 0.8) orbColor = vec3(0.0, 0.5, 1.0);
-    else orbColor = vec3(1.0, 0.0, 1.0);
+    vec3 orbColor = getPaletteColor(colorIndex * 0.7 + 0.15);
 
     // Audio-reactive pulse
     float audioPulse = sin(t * 5.0 + i + audio * 3.0) * 0.5 + 0.5;
@@ -3689,13 +3678,13 @@ uniform float uPowerUpPulseOpacity;
     col += orbColor * orbCore * (0.5 + audioPulse * 0.5);
 
     // Sparkle effect
-    float sparkle = smoothstep(0.005, 0.0, length(p - orbPos - vec2(sin(t * 10.0 + i) * 0.02, cos(t * 10.0 + i * 1.5) * 0.02)));
-    col += vec3(1.0, 1.0, 1.0) * sparkle * 0.5;
+    float sparkle = (1.0 - smoothstep(0.0, 0.005, length(p - orbPos - vec2(sin(t * 10.0 + i) * 0.02, cos(t * 10.0 + i * 1.5) * 0.02))));
+    col += getPaletteColor(1.0) * sparkle * 0.5;
   }
 
   // Background gradient
   float bgGradient = smoothstep(0.0, 1.0, p.y);
-  col += vec3(0.05, 0.02, 0.08) * bgGradient;
+  col += getPaletteColor(0.1) * 0.3 * bgGradient;
 
   return col * uPowerUpPulseOpacity * (1.0 + audio * 0.4);
 }`,
@@ -3727,9 +3716,9 @@ uniform float uDungeonTilesOpacity;
   float floorPattern = mod(tile.x + tile.y, 2.0);
 
   // Tile colors
-  vec3 floorColor1 = vec3(0.15, 0.1, 0.1);
-  vec3 floorColor2 = vec3(0.2, 0.15, 0.15);
-  vec3 wallColor = vec3(0.1, 0.08, 0.08);
+  vec3 floorColor1 = getPaletteColor(0.15) * 0.5;
+  vec3 floorColor2 = getPaletteColor(0.25) * 0.6;
+  vec3 wallColor = getPaletteColor(0.1) * 0.4;
 
   // Tile texture
   float texture = hash21(floor(cell * 5.0)) * 0.1;
@@ -3745,7 +3734,7 @@ uniform float uDungeonTilesOpacity;
   if (tileType > pattern) {
     tileColor = wallColor;
     // Wall texture
-    tileColor += vec3(0.02, 0.02, 0.02) * texture;
+    tileColor += getPaletteColor(0.35) * 0.06 * texture;
   }
 
   // Torch effect (animated light)
@@ -3755,7 +3744,7 @@ uniform float uDungeonTilesOpacity;
     vec2 torchPos = vec2(torchX, torchY);
 
     float torchDist = length(p - torchPos);
-    float torchGlow = smoothstep(0.15, 0.0, torchDist);
+    float torchGlow = (1.0 - smoothstep(0.0, 0.15, torchDist));
 
     // Torch flicker
     float flicker = sin(t * 8.0 + i * 2.0) * 0.3 + 0.7;
@@ -3763,7 +3752,7 @@ uniform float uDungeonTilesOpacity;
     // Audio-reactive torch
     float audioBoost = audio * 0.5;
 
-    vec3 torchColor = vec3(1.0, 0.8, 0.4) * flicker * (1.0 + audioBoost);
+    vec3 torchColor = getPaletteColor(0.9) * flicker * (1.0 + audioBoost);
     tileColor += torchColor * torchGlow * 0.3;
   }
 
@@ -3804,15 +3793,11 @@ uniform float uChiptuneWaveOpacity;
     float waveThickness = 0.02 + sin(t * 2.0 + i) * 0.01;
 
     // Wave line
-    float wave = smoothstep(waveThickness, 0.0, abs(p.y - waveY));
+    float wave = (1.0 - smoothstep(0.0, waveThickness, abs(p.y - waveY)));
 
     // 8-bit color palette
-    vec3 waveColor;
     float colorIndex = i / bits;
-    if (colorIndex < 0.25) waveColor = vec3(1.0, 0.0, 0.0);
-    else if (colorIndex < 0.5) waveColor = vec3(1.0, 1.0, 0.0);
-    else if (colorIndex < 0.75) waveColor = vec3(0.0, 1.0, 1.0);
-    else waveColor = vec3(1.0, 0.0, 1.0);
+    vec3 waveColor = getPaletteColor(colorIndex);
 
     // Wave intensity
     float intensity = 0.5 + audio * 0.5;
@@ -3822,7 +3807,7 @@ uniform float uChiptuneWaveOpacity;
 
   // Background grid
   float bgGrid = step(0.95, fract(p.x * 10.0)) + step(0.95, fract(p.y * 10.0));
-  col += vec3(0.05, 0.05, 0.1) * bgGrid;
+  col += getPaletteColor(0.1) * 0.4 * bgGrid;
 
   // Pixel effect
   col = floor(col * 4.0) / 4.0;
@@ -3845,7 +3830,7 @@ uniform float uScoreCounterOpacity;
   float digits = uScoreCounterDigits;
   float animation = uScoreCounterAnimation;
 
-  vec3 col = vec3(0.0, 0.0, 0.02);
+  vec3 col = getPaletteColor(0.05) * 0.15;
 
   // Score display
   float score = fract(t * animation * 0.1) * 1000000.0;
@@ -3868,16 +3853,16 @@ uniform float uScoreCounterOpacity;
     float segments = 0.0;
 
     // Segments (simplified)
-    if (digitValue != 1.0 && digitValue != 4.0) segments += smoothstep(0.1, 0.0, abs(digitUV.y - 0.3)) * smoothstep(0.6, 0.0, abs(digitUV.x));
-    if (digitValue != 5.0 && digitValue != 6.0) segments += smoothstep(0.1, 0.0, abs(digitUV.y - 0.3)) * smoothstep(0.6, 0.0, abs(digitUV.x - 1.0));
-    if (digitValue != 2.0) segments += smoothstep(0.1, 0.0, abs(digitUV.y)) * smoothstep(0.6, 0.0, abs(digitUV.x - 0.5));
-    if (digitValue != 1.0 && digitValue != 2.0 && digitValue != 3.0 && digitValue != 7.0) segments += smoothstep(0.6, 0.0, abs(digitUV.y - 0.15)) * smoothstep(0.1, 0.0, abs(digitUV.x - 0.5));
-    if (digitValue != 0.0 && digitValue != 6.0 && digitValue != 8.0) segments += smoothstep(0.6, 0.0, abs(digitUV.y - 0.45)) * smoothstep(0.1, 0.0, abs(digitUV.x - 0.5));
-    if (digitValue != 1.0 && digitValue != 3.0 && digitValue != 4.0 && digitValue != 5.0 && digitValue != 7.0 && digitValue != 9.0) segments += smoothstep(0.6, 0.0, abs(digitUV.y - 0.15)) * smoothstep(0.1, 0.0, abs(digitUV.x));
-    if (digitValue != 0.0 && digitValue != 2.0 && digitValue != 6.0 && digitValue != 8.0) segments += smoothstep(0.6, 0.0, abs(digitUV.y - 0.45)) * smoothstep(0.1, 0.0, abs(digitUV.x - 1.0));
+    if (digitValue != 1.0 && digitValue != 4.0) segments += (1.0 - smoothstep(0.0, 0.1, abs(digitUV.y - 0.3))) * (1.0 - smoothstep(0.0, 0.6, abs(digitUV.x)));
+    if (digitValue != 5.0 && digitValue != 6.0) segments += (1.0 - smoothstep(0.0, 0.1, abs(digitUV.y - 0.3))) * (1.0 - smoothstep(0.0, 0.6, abs(digitUV.x - 1.0)));
+    if (digitValue != 2.0) segments += (1.0 - smoothstep(0.0, 0.1, abs(digitUV.y))) * (1.0 - smoothstep(0.0, 0.6, abs(digitUV.x - 0.5)));
+    if (digitValue != 1.0 && digitValue != 2.0 && digitValue != 3.0 && digitValue != 7.0) segments += (1.0 - smoothstep(0.0, 0.6, abs(digitUV.y - 0.15))) * (1.0 - smoothstep(0.0, 0.1, abs(digitUV.x - 0.5)));
+    if (digitValue != 0.0 && digitValue != 6.0 && digitValue != 8.0) segments += (1.0 - smoothstep(0.0, 0.6, abs(digitUV.y - 0.45))) * (1.0 - smoothstep(0.0, 0.1, abs(digitUV.x - 0.5)));
+    if (digitValue != 1.0 && digitValue != 3.0 && digitValue != 4.0 && digitValue != 5.0 && digitValue != 7.0 && digitValue != 9.0) segments += (1.0 - smoothstep(0.0, 0.6, abs(digitUV.y - 0.15))) * (1.0 - smoothstep(0.0, 0.1, abs(digitUV.x)));
+    if (digitValue != 0.0 && digitValue != 2.0 && digitValue != 6.0 && digitValue != 8.0) segments += (1.0 - smoothstep(0.0, 0.6, abs(digitUV.y - 0.45))) * (1.0 - smoothstep(0.0, 0.1, abs(digitUV.x - 1.0)));
 
     // Digit color
-    vec3 digitColor = vec3(1.0, 1.0, 1.0);
+    vec3 digitColor = getPaletteColor(0.95);
 
     // Audio-reactive glow
     float audioGlow = audio * 0.3;
@@ -3887,8 +3872,8 @@ uniform float uScoreCounterOpacity;
 
   // Score label
   float labelY = 0.6;
-  vec3 labelColor = vec3(1.0, 1.0, 0.0);
-  float label = smoothstep(0.15, 0.0, abs(p.y - labelY)) * smoothstep(0.2, 0.0, abs(p.x - 0.5));
+  vec3 labelColor = getPaletteColor(0.75);
+  float label = (1.0 - smoothstep(0.0, 0.15, abs(p.y - labelY))) * (1.0 - smoothstep(0.0, 0.2, abs(p.x - 0.5)));
   col += labelColor * label * 0.3;
 
   return col * uScoreCounterOpacity * (1.0 + audio * 0.3);
@@ -3909,7 +3894,7 @@ uniform float uPixelRainOpacity;
   float density = uPixelRainDensity;
   float speed = uPixelRainSpeed;
 
-  vec3 col = vec3(0.0, 0.0, 0.02);
+  vec3 col = getPaletteColor(0.05) * 0.15;
 
   // Falling pixels
   for (float i = 0.0; i < density * 20.0; i++) {
@@ -3926,23 +3911,20 @@ uniform float uPixelRainOpacity;
     vec2 pixelatedUV = floor(p / pixelSize) * pixelSize;
 
     // Trail effect
-    float trail = smoothstep(0.0, 0.2, pixelY) * smoothstep(0.4, 0.2, pixelY);
+    float trail = smoothstep(0.0, 0.2, pixelY) * (1.0 - smoothstep(0.2, 0.4, pixelY));
 
     // Pixel brightness
     float brightness = hash21(vec2(i, t * 0.5));
 
     // Pixel color (Matrix-style but game-colored)
-    vec3 pixelColor;
     float colorIndex = hash21(vec2(i, 0.0));
-    if (colorIndex < 0.33) pixelColor = vec3(0.0, 1.0, 0.0);
-    else if (colorIndex < 0.66) pixelColor = vec3(0.0, 0.8, 0.5);
-    else pixelColor = vec3(0.0, 0.5, 1.0);
+    vec3 pixelColor = getPaletteColor(colorIndex * 0.6 + 0.15);
 
     // Audio-reactive intensity
     float audioIntensity = audio * 0.5;
 
     // Pixel shape
-    float pixel = smoothstep(pixelSize, 0.0, length(pixelatedUV - pixelatedPos));
+    float pixel = (1.0 - smoothstep(0.0, pixelSize, length(pixelatedUV - pixelatedPos)));
 
     col += pixelColor * pixel * brightness * trail * (1.0 + audioIntensity) * 0.3;
   }
@@ -3983,10 +3965,13 @@ uniform float uParticleAudioLift;
   float rnd = hash21(cell);
   vec2 pos = vec2(hash21(cell + 1.3), hash21(cell + 9.1));
   pos = 0.2 + 0.6 * pos;
-  float twinkle = 0.4 + 0.6 * sin(t * (1.5 + rnd * 2.5) + rnd * 6.2831) + audio;
+  // twinkle clamped >= 0: the raw 0.4 + 0.6*sin(...) + audio went NEGATIVE
+  // half the cycle, and additive negative color subtracts light — the field
+  // read as black under real audio (user report, scene 048).
+  float twinkle = max(0.0, 0.45 + 0.55 * sin(t * (1.5 + rnd * 2.5) + rnd * 6.2831) + audio);
   float radius = mix(0.05, 0.015, density) * mix(1.4, 0.6, size);
   float d = distance(f, pos);
-  float spark = smoothstep(radius, 0.0, d);
+  float spark = (1.0 - smoothstep(0.0, radius, d));
   return spark * twinkle;
 }
 `,
@@ -4043,7 +4028,7 @@ uniform float uSdfShadowsEnabled;
             baseCol = mix(baseCol, vec3(sampleVal), 0.5);
         }
         baseCol *= uSdfColor;
-        color += (baseCol * lighting + spec + smoothstep(0.1, 0.0, res.x) * uSdfGlow) * uSdfFill;
+        color += (baseCol * lighting + spec + (1.0 - smoothstep(0.0, 0.1, res.x)) * uSdfGlow) * uSdfFill;
       }
     } else {
       centered = rotate2d(centered, uSdfRotation);
@@ -4055,7 +4040,7 @@ uniform float uSdfShadowsEnabled;
       else if (uSdfShape < 3.5) sdfValue = sdHexagon(centered, scale);
       else if (uSdfShape < 4.5) sdfValue = sdStar(centered, scale, 5, 2.0);
       else sdfValue = sdRing(centered, scale, uSdfEdge * 0.5);
-      color += uSdfColor * max(smoothstep(0.02, -0.02, sdfValue) * uSdfFill, smoothstep(uSdfEdge + 0.02, 0.0, abs(sdfValue)) * uSdfGlow) * (0.85 + uPeak * 0.6);
+      color += uSdfColor * max((1.0 - smoothstep(-0.02, 0.02, sdfValue)) * uSdfFill, smoothstep(uSdfEdge + 0.02, 0.0, abs(sdfValue)) * uSdfGlow) * (0.85 + uPeak * 0.6);
     }
   }
 `,
@@ -4092,10 +4077,10 @@ uniform float uWormholeIter;
     if (i > iter) break;
     float phase = depth * i * 0.4 - t * speed * (0.3 + i * 0.07);
     float twist = a + depth * weave * i * 0.3 + t * speed * 0.2;
-    float ring = smoothstep(0.04, 0.0, abs(fract(phase) - 0.5) - 0.44);
+    float ring = (1.0 - smoothstep(0.0, 0.04, abs(fract(phase) - 0.5) - 0.44));
     col += getPaletteColor(fract(i * 0.17 + twist * 0.1 + t * 0.05 + audio * 0.3)) * ring * (0.6 + audio * 0.6);
   }
-  float vignette = smoothstep(1.2, 0.1, r);
+  float vignette = (1.0 - smoothstep(0.1, 1.2, r));
   return col * vignette * uWormholeOpacity;
 }
 `,
@@ -4237,7 +4222,7 @@ uniform float uAudioGeometryOpacity;
     float sector = 6.28318 / sides;
     float sa = mod(angle, sector) - sector * 0.5;
     float d = cos(sa) * radius - r;
-    float ring = smoothstep(0.02, 0.0, abs(d));
+    float ring = (1.0 - smoothstep(0.0, 0.02, abs(d)));
     col += getPaletteColor(fract(i * 0.25 + t * 0.05)) * ring * (0.6 + audio * 0.8);
   }
   float core = smoothstep(0.05 + audio * 0.1, 0.0, r);
@@ -4253,8 +4238,10 @@ uniform float uAudioGeometryOpacity;
     id: 'variant-audio-geometry-prism',
     uniforms: `uniform float uVariantAudioGeometryPrismEnabled;
 uniform float uVariantAudioGeometryPrismOpacity;
+uniform float uVariantAudioGeometryPrismSpeed;
 `,
     functions: `vec3 variantAudioGeometryPrism(vec2 uv, float t, float audio) {
+  t *= max(uVariantAudioGeometryPrismSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   vec3 col = vec3(0.0);
@@ -4269,8 +4256,8 @@ uniform float uVariantAudioGeometryPrismOpacity;
       float sector = 6.28318 / sides;
       float sa = mod(angle, sector) - sector * 0.5;
       float d = abs(cos(sa) * radius - r);
-      float ring = smoothstep(0.018, 0.0, d);
-      vec3 chCol = ch < 0.5 ? vec3(1.0, 0.2, 0.2) : ch < 1.5 ? vec3(0.2, 1.0, 0.2) : vec3(0.2, 0.4, 1.0);
+      float ring = (1.0 - smoothstep(0.0, 0.018, d));
+      vec3 chCol = ch < 0.5 ? getPaletteColor(0.2) : ch < 1.5 ? getPaletteColor(0.5) : getPaletteColor(0.8);
       col += chCol * ring * 0.5 * (0.5 + audio);
     }
   }
@@ -4309,8 +4296,10 @@ uniform float uOrganicFluidOpacity;
     id: 'variant-organic-fluid-ink',
     uniforms: `uniform float uVariantOrganicFluidInkEnabled;
 uniform float uVariantOrganicFluidInkOpacity;
+uniform float uVariantOrganicFluidInkSpeed;
 `,
     functions: `vec3 variantOrganicFluidInk(vec2 uv, float t, float audio) {
+  t *= max(uVariantOrganicFluidInkSpeed, 0.1); // motion speed control
   vec2 p = uv;
   float speed = 0.15 + audio * 0.3;
   vec2 q = vec2(fbm(p * 1.5 + vec2(0.0, t * speed)),
@@ -4331,14 +4320,20 @@ uniform float uVariantOrganicFluidInkOpacity;
     id: 'gen-neon-wireframe',
     uniforms: `uniform float uNeonWireframeEnabled;
 uniform float uNeonWireframeOpacity;
+uniform float uNeonWireframeSpeed;
+uniform float uNeonWireframeAudioReact;
 `,
     functions: `vec3 neonWireframe(vec2 uv, float t, float audio) {
+  // Brightened 2026-12-03: the audit measured avg luma 16 / max 52-71 —
+  // thin lines that read as "nothing" on a real screen (user report 026).
+  float sp = max(uNeonWireframeSpeed, 0.1);
+  float au = audio * uNeonWireframeAudioReact;
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
-  float ca = cos(t * 0.4), sa = sin(t * 0.4);
-  float cb = cos(t * 0.3 + audio * 1.5), sb = sin(t * 0.3 + audio * 1.5);
+  float ca = cos(t * 0.4 * sp), sa = sin(t * 0.4 * sp);
+  float cb = cos(t * 0.3 * sp + au * 1.5), sb = sin(t * 0.3 * sp + au * 1.5);
   vec2 verts[8];
-  float s = 0.55 + audio * 0.12;
+  float s = 0.55 + au * 0.12;
   for (int i = 0; i < 8; i++) {
     float x = (float(i & 1) * 2.0 - 1.0) * s;
     float y = (float((i >> 1) & 1) * 2.0 - 1.0) * s;
@@ -4354,8 +4349,8 @@ uniform float uNeonWireframeOpacity;
   for (int e = 0; e < 12; e++) {
     vec2 a = verts[edges[e*2]], b = verts[edges[e*2+1]];
     float d = sdSegment(p, a, b);
-    float glow = (0.004 + audio * 0.003) / (d + 0.001);
-    col += getPaletteColor(float(e) / 12.0 + t * 0.04) * glow * 0.012;
+    float glow = (0.006 + au * 0.004) / (d + 0.001);
+    col += getPaletteColor(float(e) / 12.0 + t * 0.04) * glow * 0.06;
   }
   return col;
 }
@@ -4368,8 +4363,10 @@ uniform float uNeonWireframeOpacity;
     id: 'variant-neon-wireframe-grid',
     uniforms: `uniform float uVariantNeonWireframeGridEnabled;
 uniform float uVariantNeonWireframeGridOpacity;
+uniform float uVariantNeonWireframeGridSpeed;
 `,
     functions: `vec3 variantNeonWireframeGrid(vec2 uv, float t, float audio) {
+  t *= max(uVariantNeonWireframeGridSpeed, 0.1); // motion speed control
   vec2 p = uv;
   float horizon = 0.5 + 0.05 * sin(t * 0.3);
   if (p.y < horizon) return vec3(0.0);
@@ -4378,10 +4375,10 @@ uniform float uVariantNeonWireframeGridOpacity;
   float x = (p.x - 0.5) * z;
   float speed = t * 0.5 * (1.0 + audio * 0.8);
   vec2 grid = vec2(x, z + speed);
-  float gx = smoothstep(0.06, 0.0, abs(fract(grid.x + 0.5) - 0.5));
-  float gz = smoothstep(0.06, 0.0, abs(fract(grid.y + 0.5) - 0.5));
+  float gx = (1.0 - smoothstep(0.0, 0.06, abs(fract(grid.x + 0.5) - 0.5)));
+  float gz = (1.0 - smoothstep(0.0, 0.06, abs(fract(grid.y + 0.5) - 0.5)));
   float line = max(gx, gz) * min(1.0, z * 0.1);
-  float fade = smoothstep(0.0, 0.3, y) * smoothstep(2.0, 0.5, y);
+  float fade = smoothstep(0.0, 0.3, y) * (1.0 - smoothstep(0.5, 2.0, y));
   vec3 col = getPaletteColor(fract(z * 0.05 + t * 0.03)) * line * fade;
   col *= (0.8 + audio * 0.6);
   return col;
@@ -4395,19 +4392,28 @@ uniform float uVariantNeonWireframeGridOpacity;
     id: 'gen-glitch-datamosh',
     uniforms: `uniform float uGlitchDatamoshEnabled;
 uniform float uGlitchDatamoshOpacity;
+uniform float uGlitchDatamoshSpeed;
+uniform float uGlitchDatamoshAmount;
+uniform float uGlitchDatamoshBeatSync;
 `,
     functions: `vec3 glitchDatamosh(vec2 uv, float t, float audio) {
+  // Speed/amount/beat-sync params added 2026-12-03 (user report 029: "moves
+  // too fast, no control"). The flicker clocks are all time-driven; speed
+  // scales them, beatSync gates glitches to fire on beat pulses instead.
   vec2 p = uv;
-  float glitchIntensity = audio * 0.6 + 0.1;
+  float sp = max(uGlitchDatamoshSpeed, 0.1);
+  float ft = t * sp;
+  float glitchIntensity = (audio * 0.6 + 0.1) * uGlitchDatamoshAmount;
   float blockY = floor(p.y * (8.0 + audio * 16.0)) / (8.0 + audio * 16.0);
-  float glitchH = hash21(vec2(blockY, floor(t * 4.0)));
+  float glitchH = hash21(vec2(blockY, floor(ft * 4.0)));
   float doGlitch = step(0.65, glitchH);
-  float offsetX = (hash21(vec2(blockY * 3.7, floor(t * 6.0))) - 0.5) * 0.25 * glitchIntensity * doGlitch;
+  doGlitch *= mix(1.0, step(0.3, uBeatPulse), clamp(uGlitchDatamoshBeatSync, 0.0, 1.0));
+  float offsetX = (hash21(vec2(blockY * 3.7, floor(ft * 6.0))) - 0.5) * 0.25 * glitchIntensity * doGlitch;
   vec2 displaced = vec2(fract(p.x + offsetX), p.y);
   float chromaX = 0.02 * glitchIntensity * doGlitch;
-  float r = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0)) + vec2(t * 3.0, 0.0))).r;
-  float g = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0) + vec2(chromaX, 0.0) * 80.0) + vec2(t * 3.0 + 0.5, 0.0))).g;
-  float b = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0) - vec2(chromaX, 0.0) * 80.0) + vec2(t * 3.0 + 1.0, 0.0))).b;
+  float r = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0)) + vec2(ft * 3.0, 0.0))).r;
+  float g = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0) + vec2(chromaX, 0.0) * 80.0) + vec2(ft * 3.0 + 0.5, 0.0))).g;
+  float b = getPaletteColor(hash21(floor(displaced * vec2(80.0, 40.0) - vec2(chromaX, 0.0) * 80.0) + vec2(ft * 3.0 + 1.0, 0.0))).b;
   vec3 col = vec3(r, g, b);
   float scan = step(0.5, fract(p.y * 120.0)) * 0.15;
   col *= (1.0 - scan);
@@ -4422,8 +4428,10 @@ uniform float uGlitchDatamoshOpacity;
     id: 'variant-glitch-datamosh-hard',
     uniforms: `uniform float uVariantGlitchDatamoshHardEnabled;
 uniform float uVariantGlitchDatamoshHardOpacity;
+uniform float uVariantGlitchDatamoshHardSpeed;
 `,
     functions: `vec3 variantGlitchDatamoshHard(vec2 uv, float t, float audio) {
+  t *= max(uVariantGlitchDatamoshHardSpeed, 0.1); // motion speed control
   vec2 p = uv;
   float beats = floor(t * 2.0);
   float blockY = floor(p.y * 4.0) / 4.0;
@@ -4446,8 +4454,14 @@ uniform float uVariantGlitchDatamoshHardOpacity;
     id: 'gen-particle-swarm',
     uniforms: `uniform float uParticleSwarmEnabled;
 uniform float uParticleSwarmOpacity;
+uniform float uParticleSwarmSpeed;
+uniform float uParticleSwarmAudioReact;
 `,
     functions: `vec3 particleSwarm(vec2 uv, float t, float audio) {
+  // Brightened 2026-12-03: the final coefficient was so small the swarm
+  // measured as pure black (audit 16/18/16, user report 030).
+  float sp = max(uParticleSwarmSpeed, 0.1);
+  float au = audio * uParticleSwarmAudioReact;
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   vec3 col = vec3(0.0);
@@ -4455,12 +4469,12 @@ uniform float uParticleSwarmOpacity;
   for (float i = 0.0; i < count; i += 1.0) {
     float fi = i / count;
     float phase = fi * 6.28318;
-    float px = sin(phase * 3.0 + t * 0.7 + audio * 2.0) * (0.4 + audio * 0.2);
-    float py = sin(phase * 2.0 + t * 0.5) * 0.35;
+    float px = sin(phase * 3.0 + t * 0.7 * sp + au * 2.0) * (0.4 + au * 0.2);
+    float py = sin(phase * 2.0 + t * 0.5 * sp) * 0.35;
     vec2 pp = vec2(px, py);
     float d = length(p - pp);
-    float glow = (0.006 + audio * 0.004) / (d * d + 0.001);
-    col += getPaletteColor(fi + t * 0.05) * glow * 0.003;
+    float glow = (0.010 + au * 0.006) / (d * d + 0.001);
+    col += getPaletteColor(fi + t * 0.05) * glow * 0.06;
   }
   return col;
 }
@@ -4473,8 +4487,10 @@ uniform float uParticleSwarmOpacity;
     id: 'variant-particle-swarm-bloom',
     uniforms: `uniform float uVariantParticleSwarmBloomEnabled;
 uniform float uVariantParticleSwarmBloomOpacity;
+uniform float uVariantParticleSwarmBloomSpeed;
 `,
     functions: `vec3 variantParticleSwarmBloom(vec2 uv, float t, float audio) {
+  t *= max(uVariantParticleSwarmBloomSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   vec3 col = vec3(0.0);
@@ -4487,10 +4503,12 @@ uniform float uVariantParticleSwarmBloomOpacity;
     float py = cos(phase * 3.0 + t * spd * 0.7) * 0.4;
     vec2 pp = vec2(px, py);
     float d = length(p - pp);
-    float core = smoothstep(0.03, 0.0, d);
-    float bloom = 0.015 / (d * d + 0.004);
+    // Brightened 2026-12-03: 32 tiny dots measured avg 9 — "nothing" (user
+    // report 031). Bigger dots, more of them, stronger bloom.
+    float core = (1.0 - smoothstep(0.0, 0.045, d));
+    float bloom = 0.02 / (d * d + 0.004);
     vec3 c = getPaletteColor(fi + t * 0.04 + audio * 0.2);
-    col += c * (core * 2.0 + bloom * 0.02 * (0.5 + audio));
+    col += c * (core * 2.2 + bloom * 0.06 * (0.5 + audio));
   }
   return col;
 }
@@ -4516,11 +4534,11 @@ uniform float uTypographyRevealOpacity;
   float charType = floor(hash21(cell + charPhase) * 6.0);
   float stroke = 0.0;
   vec2 lp = local - 0.5;
-  if (charType < 1.0) stroke = max(smoothstep(0.04, 0.0, abs(lp.x)), smoothstep(0.04, 0.0, abs(lp.y)));
-  else if (charType < 2.0) stroke = smoothstep(0.04, 0.0, abs(length(lp) - 0.3));
-  else if (charType < 3.0) stroke = smoothstep(0.04, 0.0, abs(lp.x)) * step(-0.3, lp.y) * step(lp.y, 0.3);
-  else if (charType < 4.0) stroke = smoothstep(0.04, 0.0, abs(lp.y)) * step(-0.3, lp.x) * step(lp.x, 0.3);
-  else stroke = smoothstep(0.06, 0.0, sdBox(lp, vec2(0.28, 0.28)));
+  if (charType < 1.0) stroke = max((1.0 - smoothstep(0.0, 0.04, abs(lp.x))), (1.0 - smoothstep(0.0, 0.04, abs(lp.y))));
+  else if (charType < 2.0) stroke = (1.0 - smoothstep(0.0, 0.04, abs(length(lp) - 0.3)));
+  else if (charType < 3.0) stroke = (1.0 - smoothstep(0.0, 0.04, abs(lp.x))) * step(-0.3, lp.y) * step(lp.y, 0.3);
+  else if (charType < 4.0) stroke = (1.0 - smoothstep(0.0, 0.04, abs(lp.y))) * step(-0.3, lp.x) * step(lp.x, 0.3);
+  else stroke = (1.0 - smoothstep(0.0, 0.06, sdBox(lp, vec2(0.28, 0.28))));
   stroke *= activeVal * (0.5 + audio * 0.7);
   float band = floor(cell.x / gridSize.x * 8.0);
   int bIdx = int(clamp(band, 0.0, 7.0));
@@ -4537,8 +4555,10 @@ uniform float uTypographyRevealOpacity;
     id: 'variant-typography-reveal-glow',
     uniforms: `uniform float uVariantTypographyRevealGlowEnabled;
 uniform float uVariantTypographyRevealGlowOpacity;
+uniform float uVariantTypographyRevealGlowSpeed;
 `,
     functions: `vec3 variantTypographyRevealGlow(vec2 uv, float t, float audio) {
+  t *= max(uVariantTypographyRevealGlowSpeed, 0.1); // motion speed control
   vec2 p = uv;
   vec2 gridSize = vec2(10.0, 6.0);
   vec2 cell = floor(p * gridSize);
@@ -4551,7 +4571,7 @@ uniform float uVariantTypographyRevealGlowOpacity;
   else if (charType < 2.0) d = sdBox(local, vec2(0.25));
   else if (charType < 3.0) d = sdEquilateralTriangle(local, 0.3);
   else d = sdHexagon(local, 0.28);
-  float outline = smoothstep(0.04, 0.0, abs(d));
+  float outline = (1.0 - smoothstep(0.0, 0.04, abs(d)));
   float glow = exp(-abs(d) * 8.0) * 0.3 * activeVal;
   float amp = uSpectrum[int(clamp(cell.x / gridSize.x * 64.0, 0.0, 63.0))];
   vec3 c = getPaletteColor(hash21(cell) + t * 0.03 + amp * 0.2);
@@ -4586,9 +4606,9 @@ uniform float uKaleidoShardOpacity;
     if (d < minDist) { minDist = d; minId = i; }
   }
   float edge = 1.0 - smoothstep(0.0, 0.05, minDist);
-  float cell = smoothstep(0.3, 0.0, minDist) * 0.4;
+  float cell = (1.0 - smoothstep(0.0, 0.3, minDist)) * 0.4;
   vec3 col = getPaletteColor(minId / 8.0 + t * 0.04) * (edge + cell) * (0.7 + audio * 0.8);
-  col *= smoothstep(1.4, 0.2, r);
+  col *= (1.0 - smoothstep(0.2, 1.4, r));
   return col;
 }
 `,
@@ -4600,8 +4620,10 @@ uniform float uKaleidoShardOpacity;
     id: 'variant-kaleido-shard-iris',
     uniforms: `uniform float uVariantKaleidoShardIrisEnabled;
 uniform float uVariantKaleidoShardIrisOpacity;
+uniform float uVariantKaleidoShardIrisSpeed;
 `,
     functions: `vec3 variantKaleidoShardIris(vec2 uv, float t, float audio) {
+  t *= max(uVariantKaleidoShardIrisSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   float r = length(p);
@@ -4613,10 +4635,10 @@ uniform float uVariantKaleidoShardIrisOpacity;
   float rings = 4.0;
   float ringD = abs(fract(r * rings - t * 0.2) - 0.5) * 2.0;
   float angularD = abs(a / (seg * 0.5) - 0.5) * 2.0;
-  float shard = smoothstep(0.1, 0.0, ringD * angularD);
-  float iris = smoothstep(0.05, 0.0, abs(r - 0.5 - audio * 0.15));
+  float shard = (1.0 - smoothstep(0.0, 0.1, ringD * angularD));
+  float iris = (1.0 - smoothstep(0.0, 0.05, abs(r - 0.5 - audio * 0.15)));
   vec3 col = getPaletteColor(r * 0.4 + a / 6.28318 + t * 0.05) * (shard * 0.7 + iris * 0.5);
-  col *= (0.6 + audio * 1.0) * smoothstep(1.3, 0.1, r);
+  col *= (0.6 + audio * 1.0) * (1.0 - smoothstep(0.1, 1.3, r));
   return col;
 }
 `,
@@ -4636,25 +4658,25 @@ uniform float uRadarHudOpacity;
   float a = atan(p.y, p.x);
   vec3 col = vec3(0.0);
   for (float i = 1.0; i <= 3.0; i += 1.0) {
-    float ring = smoothstep(0.025, 0.0, abs(r - i * 0.35));
-    col += vec3(0.0, ring * 0.4, ring * 0.15);
+    float ring = (1.0 - smoothstep(0.0, 0.025, abs(r - i * 0.35)));
+    col += getPaletteColor(0.45) * ring * 0.4;
   }
   float sweepSpeed = 1.0 + audio * 0.8;
   float sweepAngle = mod(t * sweepSpeed, 6.28318) - 3.14159;
   float da = mod(a - sweepAngle + 3.14159, 6.28318) - 3.14159;
-  float sweep = exp(-abs(da) * 3.0) * smoothstep(1.1, 0.0, r);
-  col += vec3(0.0, sweep * 0.8, sweep * 0.3) * (0.5 + audio * 0.5);
+  float sweep = exp(-abs(da) * 3.0) * (1.0 - smoothstep(0.0, 1.1, r));
+  col += getPaletteColor(0.7) * sweep * 0.8 * (0.5 + audio * 0.5);
   for (float i = 0.0; i < 8.0; i += 1.0) {
     float blipAngle = i / 8.0 * 6.28318;
     float blipR = 0.2 + uSpectrum[int(i * 8.0)] * 0.6;
     vec2 blipPos = vec2(cos(blipAngle), sin(blipAngle)) * blipR;
     float blipFade = mod(sweepAngle - blipAngle + 6.28318, 6.28318) / 6.28318;
-    float blip = smoothstep(0.05, 0.0, length(p - blipPos)) * (1.0 - blipFade);
-    col += vec3(0.0, blip, blip * 0.5) * 1.5;
+    float blip = (1.0 - smoothstep(0.0, 0.05, length(p - blipPos))) * (1.0 - blipFade);
+    col += getPaletteColor(0.9) * blip * 1.5;
   }
-  float ch = smoothstep(0.015, 0.0, abs(p.x)) + smoothstep(0.015, 0.0, abs(p.y));
+  float ch = (1.0 - smoothstep(0.0, 0.015, abs(p.x))) + (1.0 - smoothstep(0.0, 0.015, abs(p.y)));
   ch *= smoothstep(0.04, 0.06, r);
-  col += vec3(0.0, ch * 0.3, ch * 0.1);
+  col += getPaletteColor(0.45) * ch * 0.3;
   return col;
 }
 `,
@@ -4666,8 +4688,10 @@ uniform float uRadarHudOpacity;
     id: 'variant-radar-hud-deep',
     uniforms: `uniform float uVariantRadarHudDeepEnabled;
 uniform float uVariantRadarHudDeepOpacity;
+uniform float uVariantRadarHudDeepSpeed;
 `,
     functions: `vec3 variantRadarHudDeep(vec2 uv, float t, float audio) {
+  t *= max(uVariantRadarHudDeepSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   float r = length(p);
@@ -4677,14 +4701,14 @@ uniform float uVariantRadarHudDeepOpacity;
     float sweepSpeed = 0.6 + sweep * 0.5 + audio * 0.4;
     float sweepA = mod(t * sweepSpeed + sweep * 2.09, 6.28318) - 3.14159;
     float da = mod(a - sweepA + 3.14159, 6.28318) - 3.14159;
-    float arm = exp(-abs(da) * 4.0) * smoothstep(1.2, 0.0, r);
+    float arm = exp(-abs(da) * 4.0) * (1.0 - smoothstep(0.0, 1.2, r));
     col += getPaletteColor(sweep / 3.0 + t * 0.02) * arm * 0.5 * (0.4 + audio * 0.6);
   }
   for (float i = 0.5; i <= 4.0; i += 0.5) {
-    float ring = smoothstep(0.018, 0.0, abs(r - i * 0.28));
+    float ring = (1.0 - smoothstep(0.0, 0.018, abs(r - i * 0.28)));
     col += getPaletteColor(i * 0.2) * ring * 0.5;
   }
-  col *= smoothstep(1.15, 0.05, r);
+  col *= (1.0 - smoothstep(0.05, 1.15, r));
   return col;
 }
 `,
@@ -4723,8 +4747,10 @@ uniform float uFractalBloomOpacity;
     id: 'variant-fractal-bloom-ember',
     uniforms: `uniform float uVariantFractalBloomEmberEnabled;
 uniform float uVariantFractalBloomEmberOpacity;
+uniform float uVariantFractalBloomEmberSpeed;
 `,
     functions: `vec3 variantFractalBloomEmber(vec2 uv, float t, float audio) {
+  t *= max(uVariantFractalBloomEmberSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   vec2 c = vec2(-0.5 + sin(t * 0.12) * 0.1, -0.5 + audio * 0.1);
@@ -4736,11 +4762,8 @@ uniform float uVariantFractalBloomEmberOpacity;
     z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;
   }
   float f = smooth_iter / 48.0;
-  vec3 ember;
-  if (f < 0.25) ember = mix(vec3(0.0), vec3(0.8, 0.0, 0.0), f * 4.0);
-  else if (f < 0.5) ember = mix(vec3(0.8, 0.0, 0.0), vec3(1.0, 0.5, 0.0), (f - 0.25) * 4.0);
-  else if (f < 0.75) ember = mix(vec3(1.0, 0.5, 0.0), vec3(1.0, 1.0, 0.3), (f - 0.5) * 4.0);
-  else ember = mix(vec3(1.0, 1.0, 0.3), vec3(1.0), (f - 0.75) * 4.0);
+  // Ember ramp: dark coals -> hot flame, mapped onto the palette's low->high stops
+  vec3 ember = getPaletteColor(f) * (0.3 + f * 0.7);
   return ember * (0.6 + audio * 0.8);
 }
 `,
@@ -4779,8 +4802,10 @@ uniform float uVhsScanlineGenOpacity;
     id: 'variant-vhs-scanline-warp',
     uniforms: `uniform float uVariantVhsScanlineWarpEnabled;
 uniform float uVariantVhsScanlineWarpOpacity;
+uniform float uVariantVhsScanlineWarpSpeed;
 `,
     functions: `vec3 variantVhsScanlineWarp(vec2 uv, float t, float audio) {
+  t *= max(uVariantVhsScanlineWarpSpeed, 0.1); // motion speed control
   vec2 p = uv;
   float warpAmt = (hash21(vec2(floor(p.y * 40.0), floor(t * 5.0))) - 0.5) * 0.04 * (0.5 + audio);
   p.x = fract(p.x + warpAmt);
@@ -4816,7 +4841,7 @@ uniform float uTunnelWarpOpacity;
   float grid = max(gridU, gridV);
   float warp = sin(tuv.x * 12.0 + t * 2.0) * audio * 0.06;
   float d = abs(r - (0.3 + warp));
-  float ring = smoothstep(0.06, 0.0, d) * 0.5;
+  float ring = (1.0 - smoothstep(0.0, 0.06, d)) * 0.5;
   vec3 col = getPaletteColor(fract(z * 0.08 + t * 0.04)) * (grid * 0.8 + ring);
   col *= smoothstep(0.0, 0.15, r) * (0.6 + audio * 0.7);
   return col;
@@ -4830,8 +4855,10 @@ uniform float uTunnelWarpOpacity;
     id: 'variant-tunnel-warp-spiral',
     uniforms: `uniform float uVariantTunnelWarpSpiralEnabled;
 uniform float uVariantTunnelWarpSpiralOpacity;
+uniform float uVariantTunnelWarpSpiralSpeed;
 `,
     functions: `vec3 variantTunnelWarpSpiral(vec2 uv, float t, float audio) {
+  t *= max(uVariantTunnelWarpSpiralSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   float r = length(p);
@@ -4842,7 +4869,7 @@ uniform float uVariantTunnelWarpSpiralOpacity;
   float tuv_z = z - t * speed;
   float spiral = fract(spiralA / 6.28318 * 5.0 + tuv_z * 0.5);
   float stripes = smoothstep(0.4, 0.5, spiral) - smoothstep(0.5, 0.6, spiral);
-  float depth = smoothstep(3.0, 0.3, z) * smoothstep(0.0, 0.1, r);
+  float depth = (1.0 - smoothstep(0.3, 3.0, z)) * smoothstep(0.0, 0.1, r);
   vec3 col = getPaletteColor(fract(z * 0.06 + a / 6.28318 + t * 0.05)) * stripes * depth;
   col *= (0.7 + audio * 0.8);
   return col;
@@ -4865,12 +4892,12 @@ uniform float uWormholeCoreOpacity;
   vec3 col = vec3(0.0);
   for (float i = 1.0; i <= 5.0; i += 1.0) {
     float radius = 0.15 * i + sin(t * 0.4 * i + audio * i) * 0.05;
-    float ring = smoothstep(0.04, 0.0, abs(r - radius));
+    float ring = (1.0 - smoothstep(0.0, 0.04, abs(r - radius)));
     col += getPaletteColor(i / 5.0 + t * 0.06) * ring * (0.6 + audio * 0.6);
   }
-  float disk = smoothstep(0.1, 0.0, abs(r - 0.45 - sin(a * 3.0 + t) * 0.06));
+  float disk = (1.0 - smoothstep(0.0, 0.1, abs(r - 0.45 - sin(a * 3.0 + t) * 0.06)));
   col += getPaletteColor(a / 6.28318 + t * 0.08) * disk * (0.8 + audio);
-  float core = smoothstep(0.12, 0.0, r) * 2.0;
+  float core = (1.0 - smoothstep(0.0, 0.12, r)) * 2.0;
   col = max(col - vec3(core), vec3(0.0));
   return col;
 }
@@ -4883,8 +4910,10 @@ uniform float uWormholeCoreOpacity;
     id: 'variant-wormhole-core-echo',
     uniforms: `uniform float uVariantWormholeCoreEchoEnabled;
 uniform float uVariantWormholeCoreEchoOpacity;
+uniform float uVariantWormholeCoreEchoSpeed;
 `,
     functions: `vec3 variantWormholeCoreEcho(vec2 uv, float t, float audio) {
+  t *= max(uVariantWormholeCoreEchoSpeed, 0.1); // motion speed control
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uAspect;
   float r = length(p);
@@ -4894,11 +4923,11 @@ uniform float uVariantWormholeCoreEchoOpacity;
     float phase = fract(t * 0.4 + i / 6.0);
     float radius = phase * 0.9;
     float fade = (1.0 - phase) * (0.5 + audio * 0.5);
-    float ring = smoothstep(0.03, 0.0, abs(r - radius));
+    float ring = (1.0 - smoothstep(0.0, 0.03, abs(r - radius)));
     col += getPaletteColor(i / 6.0 + t * 0.04) * ring * fade;
   }
   float twist = a + r * 4.0 * (1.0 + audio) - t * 0.6;
-  float swirl = smoothstep(0.0, 0.3, r) * smoothstep(0.5, 0.2, r);
+  float swirl = smoothstep(0.0, 0.3, r) * (1.0 - smoothstep(0.2, 0.5, r));
   col += getPaletteColor(twist / 6.28318 + t * 0.05) * swirl * 0.4;
   return col;
 }
@@ -4940,22 +4969,21 @@ uniform float uNebulaDriftOpacity;
     id: 'variant-nebula-drift-cold',
     uniforms: `uniform float uVariantNebulaDriftColdEnabled;
 uniform float uVariantNebulaDriftColdOpacity;
+uniform float uVariantNebulaDriftColdSpeed;
 `,
     functions: `vec3 variantNebulaDriftCold(vec2 uv, float t, float audio) {
+  t *= max(uVariantNebulaDriftColdSpeed, 0.1); // motion speed control
   vec2 p = uv;
   float speed = 0.04 + audio * 0.03;
   vec2 drift = vec2(t * speed * 0.8, -t * speed * 0.5);
   float n1 = fbm(p * 3.0 + drift);
   float n2 = fbm(p * 6.0 - drift * 0.7 + 5.1);
   float cloud = pow(n1 * 0.7 + n2 * 0.3, 2.0 - audio * 0.5);
-  vec3 cold;
-  if (cloud < 0.2) cold = mix(vec3(0.0), vec3(0.0, 0.05, 0.2), cloud * 5.0);
-  else if (cloud < 0.5) cold = mix(vec3(0.0, 0.05, 0.2), vec3(0.0, 0.4, 0.7), (cloud - 0.2) / 0.3);
-  else if (cloud < 0.8) cold = mix(vec3(0.0, 0.4, 0.7), vec3(0.5, 0.9, 1.0), (cloud - 0.5) / 0.3);
-  else cold = mix(vec3(0.5, 0.9, 1.0), vec3(1.0), (cloud - 0.8) / 0.2);
+  // Cold ramp: deep cloud -> bright core, mapped onto the palette's low->high stops
+  vec3 cold = getPaletteColor(cloud);
   vec2 sg = floor(p * 100.0);
   float s = step(0.975, hash21(sg));
-  cold += s * vec3(0.7, 0.9, 1.0) * (0.5 + 0.5 * sin(t * hash21(sg + 1.0) * 8.0));
+  cold += s * getPaletteColor(0.95) * (0.5 + 0.5 * sin(t * hash21(sg + 1.0) * 8.0));
   return cold * (0.8 + audio * 0.4);
 }
 `,
@@ -4977,27 +5005,92 @@ uniform float uVariantNebulaDriftColdOpacity;
   {
     id: 'viz-spectrum',
     uniforms: `uniform float uVizSpectrumEnabled;
+uniform float uVizSpectrumOpacity;
 `,
-    functions: ``,
-    mainCall: `  if (uVizSpectrumEnabled > 0.5) color += vec3(0.0);
+    functions: `vec3 vizSpectrum(vec2 uv) {
+  // Mirrored center-out analyzer: bass in the middle, treble at the edges.
+  // Drawn in-canvas (the DOM overlay never reaches the output window).
+  float d = abs(uv.x - 0.5) * 2.0;
+  int band = int(clamp(floor(d * 32.0), 0.0, 31.0));
+  float amp = clamp(uSpectrum[band * 2] * 0.6 + uSpectrum[band * 2 + 1] * 0.4, 0.0, 1.0);
+  // Soft gaps between bars so individual bands read
+  float bandFrac = fract(d * 32.0);
+  float barMask = smoothstep(0.0, 0.1, bandFrac) * (1.0 - smoothstep(0.9, 1.0, bandFrac));
+  // Bar rises from the bottom, eased so nothing strobes
+  float h = 0.05 + amp * (0.7 + uPeak * 0.15);
+  float body = 1.0 - smoothstep(h - 0.012, h + 0.012, uv.y);
+  // Soft cap glow just past the bar tip
+  float tip = smoothstep(h - 0.04, h, uv.y) * (1.0 - smoothstep(h, h + 0.06, uv.y));
+  vec3 barCol = getPaletteColor(0.15 + amp * 0.8);
+  vec3 res = barCol * body * barMask * 0.8 + barCol * tip * barMask * 0.5;
+  // Faint baseline glow so the analyzer reads even in quiet passages
+  res += barCol * (1.0 - smoothstep(0.0, 0.06, uv.y)) * 0.1;
+  return res;
+}
+`,
+    mainCall: `  if (uVizSpectrumEnabled > 0.5) color += vizSpectrum(effectUv) * uVizSpectrumOpacity;
 `,
   },
 
   {
     id: 'viz-waveform',
     uniforms: `uniform float uVizWaveformEnabled;
+uniform float uVizWaveformOpacity;
 `,
-    functions: ``,
-    mainCall: `  if (uVizWaveformEnabled > 0.5) color += vec3(0.0);
+    functions: `vec3 vizWaveform(vec2 uv) {
+  // Horizontal oscillogram across the canvas center, drawn in-canvas from the
+  // live waveform texture (the DOM overlay never reaches the output window).
+  float wave = getWaveform(uv.x);
+  float yc = 0.5 + wave * 0.35;
+  float dist = abs(uv.y - yc);
+  // Thickness/glow grow with level; smooth falloff keeps motion gentle
+  float thickness = 0.006 + uRms * 0.02;
+  float line = 1.0 - smoothstep(thickness * 0.5, thickness, dist);
+  float glow = exp(-dist * (14.0 + uRms * 10.0)) * 0.45;
+  vec3 col = getPaletteColor(0.35 + uRms * 0.5);
+  vec3 res = col * (line + glow);
+  // Faint baseline so silence still shows a trace
+  res += col * (1.0 - smoothstep(0.0, 0.01, abs(uv.y - 0.5))) * 0.2;
+  return res;
+}
+`,
+    mainCall: `  if (uVizWaveformEnabled > 0.5) color += vizWaveform(effectUv) * uVizWaveformOpacity;
 `,
   },
 
   {
     id: 'viz-oscilloscope',
     uniforms: `uniform float uVizOscilloscopeEnabled;
+uniform float uVizOscilloscopeOpacity;
 `,
-    functions: ``,
-    mainCall: `  if (uVizOscilloscopeEnabled > 0.5) color += vec3(0.0);
+    functions: `vec3 vizOscilloscope(vec2 uv, float t) {
+  // Circular scope: the time-domain waveform wrapped around a slowly
+  // precessing circle, sample value modulating the radius, phosphor-style
+  // glow. Drawn in-canvas (the DOM overlay never reaches the output window).
+  vec2 p = uv * 2.0 - 1.0;
+  p.x *= uAspect;
+  float phase = t * 0.4;
+  float minDist = 10.0;
+  for (int i = 0; i < 64; i += 1) {
+    float tt = float(i) / 63.0;
+    float w = getWaveform(tt);
+    float ang = phase + tt * 6.28318;
+    vec2 sp = vec2(cos(ang), sin(ang)) * (0.35 + w * 0.3);
+    minDist = min(minDist, length(p - sp));
+  }
+  // Sharp beam plus soft phosphor bloom around it
+  float beam = exp(-minDist * 40.0);
+  float phosphor = exp(-minDist * 7.0) * 0.35;
+  vec3 col = getPaletteColor(0.55 + uRms * 0.4);
+  vec3 res = col * (beam + phosphor);
+  // Faint graticule rings
+  float r = length(p);
+  float ring = (1.0 - smoothstep(0.004, 0.012, abs(r - 0.35))) + (1.0 - smoothstep(0.004, 0.012, abs(r - 0.7)));
+  res += col * ring * 0.06;
+  return res;
+}
+`,
+    mainCall: `  if (uVizOscilloscopeEnabled > 0.5) color += vizOscilloscope(effectUv, uTime) * uVizOscilloscopeOpacity;
 `,
   },
 
@@ -5017,7 +5110,7 @@ uniform float uMilkwaveOpacity;
   float warp = fbm(p * 2.8 + vec2(t * 0.08, -t * 0.06));
   float tunnel = sin(angle * 6.0 + t * 0.7 + warp * 4.0);
   float ripples = sin(radius * 24.0 - t * (1.6 + audio * 2.0) + warp * 5.0);
-  float glow = smoothstep(0.45, 0.0, abs(tunnel) * radius);
+  float glow = (1.0 - smoothstep(0.0, 0.45, abs(tunnel) * radius));
   float bands = smoothstep(-0.15, 0.95, ripples);
   float haze = fbm(p * 4.5 - vec2(t * 0.12, t * 0.09));
   vec3 col = mix(
@@ -5046,11 +5139,11 @@ uniform float uBossHealthOpacity;
   float healthValue = uBossHealthValue;
   float bars = uBossHealthBars;
 
-  vec3 col = vec3(0.0, 0.0, 0.02);
+  vec3 col = getPaletteColor(0.05) * 0.15;
 
   // Boss name
-  vec3 bossColor = vec3(1.0, 0.0, 0.0);
-  float bossName = smoothstep(0.1, 0.0, abs(p.y - 0.8)) * smoothstep(0.3, 0.0, abs(p.x - 0.5));
+  vec3 bossColor = getPaletteColor(0.9);
+  float bossName = (1.0 - smoothstep(0.0, 0.1, abs(p.y - 0.8))) * (1.0 - smoothstep(0.0, 0.3, abs(p.x - 0.5)));
   col += bossColor * bossName * 0.5;
 
   // Health bars
@@ -5063,24 +5156,21 @@ uniform float uBossHealthOpacity;
     float barY = startY - i * barSpacing;
 
     // Background bar
-    float bgBar = smoothstep(barHeight, 0.0, abs(p.y - barY)) * smoothstep(barWidth / 2.0 + 0.02, 0.0, abs(p.x - 0.5));
-    col += vec3(0.2, 0.1, 0.1) * bgBar;
+    float bgBar = (1.0 - smoothstep(0.0, barHeight, abs(p.y - barY))) * smoothstep(barWidth / 2.0 + 0.02, 0.0, abs(p.x - 0.5));
+    col += getPaletteColor(0.15) * 0.6 * bgBar;
 
     // Health bar fill
     float healthFill = healthValue * (1.0 - i * 0.1);
     float currentBarWidth = barWidth * healthFill;
 
     // Bar color based on health
-    vec3 barColor;
-    if (healthFill > 0.6) barColor = vec3(0.0, 1.0, 0.0);
-    else if (healthFill > 0.3) barColor = vec3(1.0, 1.0, 0.0);
-    else barColor = vec3(1.0, 0.0, 0.0);
+    vec3 barColor = healthFill > 0.6 ? getPaletteColor(0.4) : healthFill > 0.3 ? getPaletteColor(0.65) : getPaletteColor(0.9);
 
     // Audio-reactive pulse
     float pulse = sin(t * 3.0 + i + audio * 2.0) * 0.5 + 0.5;
 
     // Health bar
-    float healthBar = smoothstep(barHeight, 0.0, abs(p.y - barY)) * smoothstep(currentBarWidth / 2.0 + 0.02, 0.0, abs(p.x - 0.5));
+    float healthBar = (1.0 - smoothstep(0.0, barHeight, abs(p.y - barY))) * smoothstep(currentBarWidth / 2.0 + 0.02, 0.0, abs(p.x - 0.5));
     col += barColor * healthBar * (1.0 + pulse * 0.2);
 
     // Health segments
@@ -5090,7 +5180,7 @@ uniform float uBossHealthOpacity;
       float segWidth = currentBarWidth / segments - 0.01;
 
       if (j / segments < healthFill) {
-        float segment = smoothstep(barHeight, 0.0, abs(p.y - barY)) * smoothstep(segWidth, 0.0, abs(p.x - 0.5 - segX));
+        float segment = (1.0 - smoothstep(0.0, barHeight, abs(p.y - barY))) * (1.0 - smoothstep(0.0, segWidth, abs(p.x - 0.5 - segX)));
         col += barColor * segment * 0.5;
       }
     }
@@ -5098,20 +5188,74 @@ uniform float uBossHealthOpacity;
 
   // HP label
   float hpY = startY + barSpacing;
-  vec3 hpColor = vec3(1.0, 1.0, 1.0);
-  float hpLabel = smoothstep(0.02, 0.0, abs(p.y - hpY)) * smoothstep(0.2, 0.0, abs(p.x - 0.35));
+  vec3 hpColor = getPaletteColor(0.95);
+  float hpLabel = (1.0 - smoothstep(0.0, 0.02, abs(p.y - hpY))) * (1.0 - smoothstep(0.0, 0.2, abs(p.x - 0.35)));
   col += hpColor * hpLabel * 0.3;
 
   // Health number
   float healthNumberY = startY + barSpacing;
-  vec3 numberColor = vec3(1.0, 0.0, 0.0);
-  float number = smoothstep(0.02, 0.0, abs(p.y - healthNumberY)) * smoothstep(0.15, 0.0, abs(p.x - 0.65));
+  vec3 numberColor = getPaletteColor(0.9);
+  float number = (1.0 - smoothstep(0.0, 0.02, abs(p.y - healthNumberY))) * (1.0 - smoothstep(0.0, 0.15, abs(p.x - 0.65)));
   col += numberColor * number * 0.5;
 
   return col * uBossHealthOpacity * (1.0 + audio * 0.3);
 }`,
     mainCall: `  if (uBossHealthEnabled > 0.5) color += bossHealth(effectUv, uTime, mid);
 `
+  },
+
+  {
+    id: 'gen-video-loop',
+    uniforms: `uniform float uVideoLoopEnabled;
+uniform float uVideoLoopOpacity;
+uniform float uVideoLoopAssetEnabled;
+uniform sampler2D uVideoLoopAsset;
+uniform float uVideoLoopFit;
+uniform float uVideoLoopAudioReact;
+uniform float uVideoLoopAspect;
+`,
+    functions: ``,
+    mainCall: `  if (uVideoLoopEnabled > 0.5) {
+    if (uVideoLoopAssetEnabled > 0.5) {
+    // A scene that IS the video: fullscreen looping playback (the asset
+    // loader loops videos by default), aspect-corrected against the canvas.
+    vec2 p = effectUv - 0.5;
+    // Audio may only trim amplitude (flash-safety policy): a gentle spatial
+    // breathing zoom, never raw-brightness modulation of a large area.
+    p *= 1.0 / (1.0 + (uRms + uPeak * 0.5) * uVideoLoopAudioReact * 0.08);
+    float arCanvas = uResolution.x / max(uResolution.y, 1.0);
+    float arVideo = max(uVideoLoopAspect, 0.01);
+    vec2 uvFit = p;
+    float letterbox = 1.0;
+    if (uVideoLoopFit > 1.5) {
+      uvFit = p; // stretch
+    } else if (uVideoLoopFit > 0.5) {
+      // contain: whole video visible, letterbox outside
+      if (arVideo > arCanvas) {
+        uvFit = vec2(p.x, p.y * (arVideo / arCanvas));
+        letterbox = step(0.5 * arCanvas / arVideo, abs(p.y));
+      } else {
+        uvFit = vec2(p.x * (arCanvas / arVideo), p.y);
+        letterbox = step(0.5 * arVideo / arCanvas, abs(p.x));
+      }
+    } else {
+      // cover (default): fill the canvas, crop overflow
+      if (arVideo > arCanvas) {
+        uvFit = vec2(p.x * (arCanvas / arVideo), p.y);
+      } else {
+        uvFit = vec2(p.x, p.y * (arVideo / arCanvas));
+      }
+    }
+    uvFit += 0.5;
+    vec4 tex = texture(uVideoLoopAsset, clamp(uvFit, 0.0, 1.0));
+    vec3 videoColor = tex.rgb;
+    applyScopedFx(videoColor, effectUv, ulayer_gen_video_loop_0_bloom, ulayer_gen_video_loop_0_chroma, ulayer_gen_video_loop_0_blur, ulayer_gen_video_loop_0_posterize);
+    // Blend mode 0 replaces the base so the scene is entirely the video;
+    // opacity fades it against anything stacked below the layer.
+    color = applyBlendMode(color, videoColor, 0.0, tex.a * clamp(uVideoLoopOpacity, 0.0, 1.0) * letterbox);
+    }
+  }
+`,
   },
 
   // Traditional Visualization Generators
@@ -5152,13 +5296,13 @@ vec3 voronoiTessellation(vec2 uv, float t) {
     }
   }
   float edge = secondDist - minDist;
-  float edgeLine = smoothstep(uVoronoiEdgeWidth, 0.0, edge);
+  float edgeLine = (1.0 - smoothstep(0.0, uVoronoiEdgeWidth, edge));
   float cellId = fract(sin(dot(closestCell, vec2(12.9898, 78.233))) * 43758.5453);
   float audioVal = uSpectrum[int(cellId * 64.0)] * 0.5 + uRms * 0.5;
   vec3 cellColor = getPaletteColor(cellId + audioVal * 0.3);
   vec3 edgeColor = getPaletteColor(0.8 + uPeak * 0.15);
   vec3 col = mix(cellColor * (0.4 + audioVal * 0.6), edgeColor, edgeLine);
-  col *= (0.6 + smoothstep(0.3, 0.0, minDist) * 0.4);
+  col *= (0.6 + (1.0 - smoothstep(0.0, 0.3, minDist)) * 0.4);
   return col * uVoronoiOpacity;
 }`,
     mainCall: `  if (uVoronoiEnabled > 0.5) color += voronoiTessellation(effectUv, uTime);
@@ -5186,13 +5330,13 @@ uniform float uChoroplethSmoothing;
   heat += sin(cell.y * 0.8 + t * uChoroplethSpeed) * 0.15;
   heat = clamp(heat, 0.0, 1.0);
   float smooth2 = uChoroplethSmoothing;
-  vec3 cold = vec3(0.1, 0.2, 0.8);
-  vec3 mid2 = vec3(0.1, 0.8, 0.3);
-  vec3 hot = vec3(0.9, 0.2, 0.1);
+  vec3 cold = getPaletteColor(0.15);
+  vec3 mid2 = getPaletteColor(0.5);
+  vec3 hot = getPaletteColor(0.9);
   vec3 heatColor = heat < 0.5 ? mix(cold, mid2, heat * 2.0) : mix(mid2, hot, (heat - 0.5) * 2.0);
-  float border = smoothstep(smooth2, 0.0, min(cellUv.x, cellUv.y)) + smoothstep(1.0 - smooth2, 1.0, max(cellUv.x, cellUv.y));
+  float border = (1.0 - smoothstep(0.0, smooth2, min(cellUv.x, cellUv.y))) + smoothstep(1.0 - smooth2, 1.0, max(cellUv.x, cellUv.y));
   border = clamp(border, 0.0, 1.0);
-  vec3 col = mix(heatColor, vec3(0.05), border * 0.6);
+  vec3 col = mix(heatColor, getPaletteColor(0.05) * 0.3, border * 0.6);
   col *= (0.5 + uPeak * 0.5);
   return col * uChoroplethOpacity;
 }`,
@@ -5222,7 +5366,7 @@ uniform float uSankeyColorSeed;
     float y = yBase + drift + bend * uv.x;
     float dist = abs(uv.y - y);
     float flow = smoothstep(flowWidth, flowWidth * 0.3, dist);
-    float fade = smoothstep(0.0, 0.15, uv.x) * smoothstep(1.0, 0.85, uv.x);
+    float fade = smoothstep(0.0, 0.15, uv.x) * (1.0 - smoothstep(0.85, 1.0, uv.x));
     float seed = uSankeyColorSeed + i * 0.12;
     vec3 flowColor = getPaletteColor(seed + audio * 0.2);
     float pulse = sin(uv.x * 20.0 - t * uSankeySpeed * 2.0 + i) * 0.5 + 0.5;
@@ -5295,7 +5439,7 @@ uniform float uRadialBarInnerRadius;
   float barIdx = floor(normAngle * count);
   float barFrac = fract(normAngle * count);
   float barCenter = abs(barFrac - 0.5) * 2.0;
-  float inBar = smoothstep(1.0, 0.85, barCenter);
+  float inBar = (1.0 - smoothstep(0.85, 1.0, barCenter));
   int specIdx = int(clamp(barIdx / count * 63.0, 0.0, 63.0));
   float spec = uSpectrum[specIdx];
   float barLen = uRadialBarInnerRadius + (1.0 - uRadialBarInnerRadius) * spec;
@@ -5386,7 +5530,7 @@ uniform float uPenroseHighlight;
   col = mix(col, col * 1.5 + vec3(0.2, 0.3, 0.5), accent * 0.3);
   col *= (0.5 + audio * 0.5);
   float edgeDetect = fwidth(tileVal);
-  float edge = smoothstep(0.02, 0.0, abs(fract(tileVal * 5.0) - 0.5) - 0.45);
+  float edge = (1.0 - smoothstep(0.0, 0.02, abs(fract(tileVal * 5.0) - 0.5) - 0.45));
   col += vec3(0.3, 0.4, 0.6) * edge * 0.2;
   return col * uPenroseOpacity;
 }`,
@@ -5526,15 +5670,15 @@ vec3 raymarchTerrain(vec2 uv, float t) {
     if (surfaceY < 0.01) {
       vec3 normal = vec3(0.0, 1.0, 0.0);
       float slope = 1.0 - dot(normal, normalize(vec3(h - terrainHeight(p.xz + vec2(0.01, 0.0), t), 0.01, 0.0)));
-      vec3 terrainCol = h < -0.2 ? vec3(0.2, 0.4, 0.8) : h < 0.3 ? vec3(0.2, 0.6, 0.2) : vec3(0.5, 0.4, 0.3);
-      terrainCol = mix(terrainCol, vec3(0.9, 0.9, 0.95), smoothstep(0.6, 1.0, h));
+      vec3 terrainCol = h < -0.2 ? getPaletteColor(0.2) : h < 0.3 ? getPaletteColor(0.45) : getPaletteColor(0.65);
+      terrainCol = mix(terrainCol, getPaletteColor(0.95), smoothstep(0.6, 1.0, h));
       float fog = exp(-totalDist * uRaymarchTerrainFog);
       col = terrainCol * fog * (0.8 + uRms * 0.3);
       break;
     }
     totalDist += max(surfaceY * 0.5, 0.02);
   }
-  if (totalDist > 30.0) col = mix(vec3(0.4, 0.5, 0.7), vec3(0.1, 0.15, 0.3), length(centered));
+  if (totalDist > 30.0) col = mix(getPaletteColor(0.55), getPaletteColor(0.15), length(centered));
   return col * uRaymarchTerrainOpacity;
 }`,
     mainCall: `  if (uRaymarchTerrainEnabled > 0.5) color += raymarchTerrain(effectUv, uTime);
@@ -5574,7 +5718,7 @@ uniform float uSpirographRotations;
     float glow = exp(-dist * 200.0) * (0.02 + spec * 0.03);
     col += getPaletteColor(i / 500.0 + t * 0.05) * glow;
   }
-  float lineGlow = exp(-minDist * 400.0) * 0.8 + smoothstep(0.005, 0.0, minDist);
+  float lineGlow = exp(-minDist * 400.0) * 0.8 + (1.0 - smoothstep(0.0, 0.005, minDist));
   vec3 lineColor = getPaletteColor(0.3 + audio * 0.3);
   col += lineColor * lineGlow;
   return col * uSpirographOpacity;
@@ -5653,9 +5797,9 @@ uniform float uDrosteFrameCount;
     int specIdx = int(clamp(scaled.x * 63.0, 0.0, 63.0));
     float audio = uSpectrum[specIdx];
     float fade = 1.0 - i / count;
-    float innerMask = smoothstep(0.5, 0.45, radius);
+    float innerMask = (1.0 - smoothstep(0.45, 0.5, radius));
     vec3 frameColor = getPaletteColor(i / count * 0.5 + angle / 6.28318 * 0.5 + audio * 0.15);
-    float border = smoothstep(0.02, 0.0, abs(radius - (0.3 + frameRadius * 0.2)));
+    float border = (1.0 - smoothstep(0.0, 0.02, abs(radius - (0.3 + frameRadius * 0.2))));
     col = mix(col, frameColor, innerMask * fade * 0.5);
     col += getPaletteColor(0.7) * border * fade * 0.3;
   }
@@ -5789,7 +5933,7 @@ uniform float uInterferenceMode;
   vec3 dark = getPaletteColor(pattern * 0.3);
   vec3 col = mix(dark, bright, smoothstep(0.45, 0.55, pattern));
   float rings = abs(wave);
-  col += getPaletteColor(0.9) * smoothstep(0.03, 0.0, rings) * 0.5;
+  col += getPaletteColor(0.9) * (1.0 - smoothstep(0.0, 0.03, rings)) * 0.5;
   return col * uInterferenceOpacity;
 }`,
     mainCall: `  if (uInterferenceEnabled > 0.5) color += interferencePattern(effectUv, uTime);
@@ -5919,7 +6063,7 @@ uniform float uDeepOceanCaustic;
     col += bioColor;
   }
   float waveDistortion = sin(uv.y * 20.0 + t * speed) * 0.01;
-  col += getPaletteColor(0.1) * 0.3 * smoothstep(0.5, 0.0, abs(sin(uv.x * 40.0 + t * speed + waveDistortion * 100.0)));
+  col += getPaletteColor(0.1) * 0.3 * (1.0 - smoothstep(0.0, 0.5, abs(sin(uv.x * 40.0 + t * speed + waveDistortion * 100.0))));
   col *= (0.8 + uRms * 0.2);
   return col * uDeepOceanOpacity;
 }`,
@@ -5948,7 +6092,7 @@ uniform float uHolographicPrismFacets;
   float sectorAngle = mod(angle - prismAngle, wedge);
   float halfWedge = wedge * 0.5;
   float fromCenter = abs(sectorAngle - halfWedge) / halfWedge;
-  float prismShape = smoothstep(1.0, 0.7, dist) * smoothstep(0.0, 0.05, dist);
+  float prismShape = (1.0 - smoothstep(0.7, 1.0, dist)) * smoothstep(0.0, 0.05, dist);
   float r = prismShape * (0.5 + fromCenter * dispersion);
   float g = prismShape * (0.5 + fromCenter * dispersion * 0.7);
   float b = prismShape * (0.5 + fromCenter * dispersion * 0.4);
@@ -5963,7 +6107,7 @@ uniform float uHolographicPrismFacets;
     sin(fromCenter * 6.28318 + t * uHolographicPrismSpeed * 0.3 + 4.189) * 0.5 + 0.5
   );
   vec3 col = rainbow * prismShape * (0.5 + audio * 0.5);
-  float edgeGlow = smoothstep(0.05, 0.0, abs(dist - 0.5)) * 2.0;
+  float edgeGlow = (1.0 - smoothstep(0.0, 0.05, abs(dist - 0.5))) * 2.0;
   col += getPaletteColor(0.85) * edgeGlow * (0.3 + audio * 0.5);
   float scanline = sin(uv.y * 200.0 + t * uHolographicPrismSpeed) * 0.5 + 0.5;
   col *= 0.9 + scanline * 0.1;
@@ -6031,7 +6175,7 @@ uniform float uBoidsVisualRange;
     float dist = length(toPixel);
     float headDist = length(centered - (boidPos + boidDir * 0.03));
     float tailDist = length(centered - (boidPos - boidDir * 0.02));
-    float body = smoothstep(0.04, 0.015, dist) * 0.5 + smoothstep(0.02, 0.005, headDist);
+    float body = (1.0 - smoothstep(0.015, 0.04, dist)) * 0.5 + (1.0 - smoothstep(0.005, 0.02, headDist));
     // Soft halo so a flock of small boids still reads on a big screen
     // (pads with few boids measured near-black, 2026-11-21).
     float trail = exp(-dist * 50.0) * 0.15 + exp(-dist * 14.0) * 0.12;
@@ -6087,7 +6231,7 @@ vec3 flowField(vec2 uv, float t) {
       pos += dir * 0.03 * (1.0 + audio * 0.3);
       dir = normalize(curlNoise(pos * scale, t * speed * 0.2) * (1.0 + bandAudio * 0.5) + 0.0001);
       float lineDist = sdSegment(centered, prevPos, pos);
-      float line = smoothstep(0.005, 0.001, lineDist) + exp(-lineDist * 60.0) * 0.35;
+      float line = (1.0 - smoothstep(0.001, 0.005, lineDist)) + exp(-lineDist * 60.0) * 0.35;
       float fade = 1.0 - s * 0.15;
       vec3 lineColor = getPaletteColor(i / count + s * 0.03);
       col += lineColor * line * fade * 0.4;
@@ -6303,13 +6447,13 @@ uniform float uSpectrogramColorMap;
   }
 
   float barHeight = specVal * 0.3 + peak * 0.1;
-  float barMask = smoothstep(0.01, 0.0, abs(uv.x - 0.02)) * step(uv.y, barHeight + 0.05);
+  float barMask = (1.0 - smoothstep(0.0, 0.01, abs(uv.x - 0.02))) * step(uv.y, barHeight + 0.05);
   col += getPaletteColor(uv.y * 0.5 + t * 0.05) * barMask * 1.5;
 
   float radialBand = clamp((angle / 6.28318 + 0.5) * 63.0, 0.0, 63.0);
   int rIdx = int(radialBand);
   float radialAmp = uSpectrum[rIdx];
-  float ring = smoothstep(0.008, 0.002, abs(dist - 0.15 - radialAmp * 0.25));
+  float ring = (1.0 - smoothstep(0.002, 0.008, abs(dist - 0.15 - radialAmp * 0.25)));
   col += getPaletteColor(radialBand / 63.0) * ring * radialAmp * 2.0;
 
   float glow = exp(-dist * 3.0) * audio * 0.3;
@@ -6357,7 +6501,7 @@ uniform float uCrosshatchAngle2;
     float dist = dot(centered - slashDir * slashOffset, vec2(-slashDir.y, slashDir.x));
     float bandSpec = uSpectrum[int(clamp(fi * 9.0, 0.0, 63.0))];
     float slashWidth = 0.002 + bandSpec * 0.008;
-    float slashBright = smoothstep(slashWidth, 0.0, abs(dist));
+    float slashBright = (1.0 - smoothstep(0.0, slashWidth, abs(dist)));
     float fade = exp(-length(centered - slashDir * slashOffset) * 1.5);
     float flicker = 0.7 + 0.3 * sin(t * speed * 2.0 + fi * 4.3);
     vec3 slashColor = getPaletteColor(fi / slashCount + t * 0.02);
@@ -6459,11 +6603,11 @@ uniform float uShatterRotation;
     vec2 crackStart = vec2(fract(sin(c * 127.1) * 43758.5453) * 2.0 - 1.0, fract(sin(c * 269.5) * 43758.5453) * 2.0 - 1.0) * 0.25;
     float crackDist = sdSegment(centered, crackStart, crackStart + crackDir * crackLen);
     float crackProgress = shatterT * (1.0 - assembleT);
-    float crackLine = smoothstep(0.005, 0.001, crackDist) * crackProgress;
+    float crackLine = (1.0 - smoothstep(0.001, 0.005, crackDist)) * crackProgress;
     col += getPaletteColor(0.8) * crackLine * 0.4 * (0.5 + peak);
   }
 
-  float flash = smoothstep(0.1, 0.0, cycleT) * peak;
+  float flash = (1.0 - smoothstep(0.0, 0.1, cycleT)) * peak;
   col += getPaletteColor(0.5) * flash * 0.5;
   col *= 0.7 + audio * 0.3;
   return col * uShatterOpacity;
@@ -6496,13 +6640,13 @@ uniform float uSeigaihaLineWeight;
   float gridPersp = 0.5 / (gridY + 0.01);
   float gridX = centered.x * gridPersp * 2.0;
   float gridZ = fract(gridPersp + t * speed * 0.3);
-  float gx = smoothstep(0.02, 0.0, abs(fract(gridX) - 0.5) - 0.48) * step(0.0, gridY);
-  float gz = smoothstep(0.02, 0.0, abs(gridZ - 0.5) - 0.48) * step(0.0, gridY);
-  float gridMask = max(gx, gz) * smoothstep(1.0, 0.2, gridPersp);
+  float gx = (1.0 - smoothstep(0.0, 0.02, abs(fract(gridX) - 0.5) - 0.48)) * step(0.0, gridY);
+  float gz = (1.0 - smoothstep(0.0, 0.02, abs(gridZ - 0.5) - 0.48)) * step(0.0, gridY);
+  float gridMask = max(gx, gz) * (1.0 - smoothstep(0.2, 1.0, gridPersp));
   vec3 gridColor = getPaletteColor(gridZ * 0.3 + 0.1);
   col += gridColor * gridMask * 0.6;
 
-  float horizon = smoothstep(0.01, 0.0, abs(centered.y + 0.15));
+  float horizon = (1.0 - smoothstep(0.0, 0.01, abs(centered.y + 0.15)));
   col += getPaletteColor(0.5) * horizon * (0.5 + audio * 1.0);
 
   for (float i = 0.0; i < 8.0; i++) {
@@ -6513,17 +6657,17 @@ uniform float uSeigaihaLineWeight;
     float specVal = uSpectrum[specIdx];
     float barWidth = specVal * 0.3 * (0.5 + peak * 0.5);
     float barDist = abs(centered.y - barY - specVal * 0.04);
-    float bar = smoothstep(0.008, 0.002, barDist) * step(0.0, barWidth - abs(centered.x));
+    float bar = (1.0 - smoothstep(0.002, 0.008, barDist)) * step(0.0, barWidth - abs(centered.x));
     float side = centered.x > 0.0 ? 1.0 : 0.0;
     vec3 barColor = getPaletteColor(fi / waveCount * 0.5 + side * 0.3);
     col += barColor * bar * (0.8 + specVal * 0.5);
-    float mirrorBar = smoothstep(0.004, 0.001, barDist) * step(0.0, barWidth * 0.5 - abs(centered.x)) * 0.3;
+    float mirrorBar = (1.0 - smoothstep(0.001, 0.004, barDist)) * step(0.0, barWidth * 0.5 - abs(centered.x)) * 0.3;
     col += barColor * mirrorBar;
   }
 
   float sunY = 0.12 + sin(t * speed * 0.2) * 0.05;
   float sunDist = length(centered - vec2(0.0, sunY));
-  float sun = smoothstep(0.12, 0.08, sunDist);
+  float sun = (1.0 - smoothstep(0.08, 0.12, sunDist));
   float sunLines = step(0.3, fract((centered.y - sunY) * 30.0));
   col += getPaletteColor(0.85) * sun * sunLines * (0.8 + audio * 0.5);
   float sunGlow = exp(-sunDist * 4.0) * 0.3;
@@ -6641,7 +6785,7 @@ uniform float uOrbitalGravity;`,
     float bodyGlow = 0.0015 / (bodyDist * bodyDist + 0.00005);
     col += getPaletteColor(fi / float(count)) * bodyGlow * 0.5;
     float gravPull = grav / (bodyDist * bodyDist + 0.001);
-    float gravLine = smoothstep(0.005, 0.0, abs(length(centered) - length(orbit)) - 0.01);
+    float gravLine = (1.0 - smoothstep(0.0, 0.005, abs(length(centered) - length(orbit)) - 0.01));
   }
   float centerGlow = 0.008 / (dot(centered, centered) + 0.001);
   col += getPaletteColor(0.1) * centerGlow * (0.5 + audio * 0.5);
@@ -6672,13 +6816,13 @@ uniform float uConicGradientSharpness;`,
   float gradVal = mix(seg, edge, sharpness);
   gradVal += sin(radius * 20.0 - t * uConicGradientSpeed * 2.0) * 0.15 * (1.0 - sharpness);
   gradVal = clamp(gradVal, 0.0, 1.0);
-  float radialFade = smoothstep(0.55, 0.15, radius);
+  float radialFade = (1.0 - smoothstep(0.15, 0.55, radius));
   float segIndex = floor(segAngle);
   float hue = segIndex / segments + t * 0.02;
   vec3 segColor1 = getPaletteColor(hue);
   vec3 segColor2 = getPaletteColor(hue + 0.5 / segments);
   vec3 col = mix(segColor1, segColor2, gradVal) * radialFade;
-  col += getPaletteColor(0.3) * smoothstep(0.03, 0.0, radius) * (0.8 + audio * 0.2);
+  col += getPaletteColor(0.3) * (1.0 - smoothstep(0.0, 0.03, radius)) * (0.8 + audio * 0.2);
   float ring = sin(radius * 40.0 - t * 3.0) * 0.5 + 0.5;
   col *= 0.85 + ring * 0.15 * (1.0 - sharpness);
   col *= 0.7 + audio * 0.3;
@@ -6713,8 +6857,8 @@ uniform float uBarcodeMirror;`,
   float barMask = mix(thinBar * thickness, mix(medBar, wideBar, 0.5), 0.5);
   float yDist = abs(centered.y);
   float barRegion = smoothstep(barHeight, barHeight - 0.02, yDist);
-  float guardBars = smoothstep(0.01, 0.0, abs(uv.x - 0.5)) * step(0.45, yDist);
-  float quietZone = smoothstep(0.05, 0.1, uv.x) * smoothstep(0.95, 0.9, uv.x);
+  float guardBars = (1.0 - smoothstep(0.0, 0.01, abs(uv.x - 0.5))) * step(0.45, yDist);
+  float quietZone = smoothstep(0.05, 0.1, uv.x) * (1.0 - smoothstep(0.9, 0.95, uv.x));
   vec3 barColor = getPaletteColor(uv.x * 0.3 + specVal * 0.2);
   vec3 bgColor = getPaletteColor(0.7) * 0.1;
   vec3 col = mix(bgColor, barColor, barMask * barRegion * quietZone);
@@ -6731,7 +6875,7 @@ uniform float uBarcodeMirror;`,
     col = mix(col, mirrorCol * barMask * mBarRegion, 0.5);
   }
   col *= 0.7 + audio * 0.3;
-  float scanLine = smoothstep(0.003, 0.0, abs(uv.y - fract(t * 0.3)) - 0.001);
+  float scanLine = (1.0 - smoothstep(0.0, 0.003, abs(uv.y - fract(t * 0.3)) - 0.001));
   col += getPaletteColor(0.1) * scanLine * 0.3;
   return col * uBarcodeOpacity;
 }`,
@@ -6776,7 +6920,7 @@ uniform float uFerrofluidSmooth;`,
   vec3 col = mix(vec3(0.0), fluidColor, interior);
   col = mix(col, spikeColor, edgeGlow * (0.8 + magnetism * 0.2));
   col += getPaletteColor(0.9) * reflect * interior * 0.3;
-  float highlight = smoothstep(0.04, 0.02, length(centered - vec2(-0.04, 0.04)));
+  float highlight = (1.0 - smoothstep(0.02, 0.04, length(centered - vec2(-0.04, 0.04))));
   col += getPaletteColor(0.95) * highlight * interior * 0.6;
   float ripple = sin(r * 60.0 - t * 4.0) * 0.5 + 0.5;
   col *= 0.9 + ripple * 0.1 * interior;
@@ -6809,7 +6953,7 @@ uniform float uHalftoneStyle;`,
   vec2 cellUv = fract(gridUv) - 0.5;
   float cellHash = hash21(cellId);
   float dist = length(centered);
-  float brightness = smoothstep(0.55, 0.1, dist);
+  float brightness = (1.0 - smoothstep(0.1, 0.55, dist));
   float audioMod = uSpectrum[int(abs(cellHash) * 63.0)] * 0.3;
   brightness += audioMod;
   float dotSize = brightness * 0.45;
@@ -6923,7 +7067,7 @@ uniform float uRipplePondRefraction;`,
     float amplitude = exp(-waveAge * decay) * exp(-dist * 2.0);
     float audioAmp = uSpectrum[int(fi * 8.0) % 64] * 0.5;
     height += sin(dist * 30.0 - waveAge * 8.0) * amplitude * (0.5 + audioAmp);
-    height += smoothstep(0.02, 0.0, waveFront) * amplitude * peak;
+    height += (1.0 - smoothstep(0.0, 0.02, waveFront)) * amplitude * peak;
   }
   float eps = 0.002;
   vec2 gradX = uv - vec2(eps, 0.0);
@@ -7001,8 +7145,8 @@ uniform float uHexGridBorder;`,
   }
   vec2 diff = hexUv - cellCenter;
   float hexDist = max(abs(diff.x), abs(diff.y) * 0.5 + abs(diff.x) * 0.577350269);
-  float hexBorder = smoothstep(0.48, 0.46, hexDist);
-  float hexFill = smoothstep(0.44, 0.42, hexDist);
+  float hexBorder = (1.0 - smoothstep(0.46, 0.48, hexDist));
+  float hexFill = (1.0 - smoothstep(0.42, 0.44, hexDist));
   float cellHash = hash21(hexId + cellType * 100.0);
   float audioCell = uSpectrum[int(abs(cellHash) * 63.0)];
   float distFromCenter = length(cellCenter / scale);
@@ -7121,14 +7265,14 @@ uniform float uChromaticAberrIntensity;`,
   float rVal = rRing * (0.5 + specR * 0.5);
   float gVal = gRing * (0.5 + specG * 0.5);
   float bVal = bRing * (0.5 + specB * 0.5);
-  float radialFade = smoothstep(0.55, 0.15, dist);
-  float centerGlow = smoothstep(0.08, 0.0, dist);
+  float radialFade = (1.0 - smoothstep(0.15, 0.55, dist));
+  float centerGlow = (1.0 - smoothstep(0.0, 0.08, dist));
   vec3 col = vec3(rVal, gVal, bVal) * radialFade * intensity;
   col += getPaletteColor(0.1) * centerGlow * (0.5 + peak * 0.3);
   float flareAngle = prismAngle;
-  float flare1 = smoothstep(0.01, 0.0, abs(angle - flareAngle) - 0.05 * dist);
-  float flare2 = smoothstep(0.01, 0.0, abs(angle - flareAngle - 2.094) - 0.05 * dist);
-  float flare3 = smoothstep(0.01, 0.0, abs(angle - flareAngle + 2.094) - 0.05 * dist);
+  float flare1 = (1.0 - smoothstep(0.0, 0.01, abs(angle - flareAngle) - 0.05 * dist));
+  float flare2 = (1.0 - smoothstep(0.0, 0.01, abs(angle - flareAngle - 2.094) - 0.05 * dist));
+  float flare3 = (1.0 - smoothstep(0.0, 0.01, abs(angle - flareAngle + 2.094) - 0.05 * dist));
   float flareMask = (flare1 + flare2 + flare3) * radialFade;
   col += getPaletteColor(0.3) * flareMask * 0.3 * intensity;
   col *= 0.7 + audio * 0.3;
@@ -7173,7 +7317,7 @@ uniform float uSolarFlareCoronaSize;`,
     float promShape = smoothstep(0.0, promLen, along) * smoothstep(promLen + 0.02, promLen, along);
     promShape *= smoothstep(0.02 + audio * 0.01, 0.0, perp);
     float loopBack = sin(along * 8.0 + t * uSolarFlareSpeed) * 0.01;
-    promShape *= smoothstep(0.02, 0.0, abs(perp - loopBack));
+    promShape *= (1.0 - smoothstep(0.0, 0.02, abs(perp - loopBack)));
     col += getPaletteColor(0.08 + fi * 0.03) * promShape * uSolarFlareIntensity;
   }
   float rays = 0.0;
@@ -7230,7 +7374,7 @@ uniform float uClockworkRust;`,
     for (int s = 0; s < 4; s++) {
       float spokeAngle = float(s) * 1.5708 + rotation;
       float spokeDist = abs(sin(angle + rotation - spokeAngle)) * dist;
-      spokeMask = max(spokeMask, smoothstep(0.004, 0.0, spokeDist - 0.001) * step(gearRadius * 0.2, dist));
+      spokeMask = max(spokeMask, (1.0 - smoothstep(0.0, 0.004, spokeDist - 0.001)) * step(gearRadius * 0.2, dist));
     }
     float audioPulse = 1.0 + audio * 0.05 * sin(fi * 2.0);
     vec3 gearBase = getPaletteColor(fi / float(gearCount) + audio * 0.1);
@@ -7273,7 +7417,7 @@ uniform float uGodRaysSpread;`,
     float rayAngle = lightAngle + (hash21(vec2(fi, t * uGodRaysSpeed * 0.05)) - 0.5) * spread;
     float alignment = pow(max(dot(normalize(lightDir), vec2(cos(rayAngle), sin(rayAngle))), 0.0), 4.0 + density * 8.0);
     float rayLength = 0.3 + hash21(vec2(fi * 3.0, fi * 7.0)) * 0.5;
-    float rayFade = smoothstep(rayLength, 0.0, lightDist);
+    float rayFade = (1.0 - smoothstep(0.0, rayLength, lightDist));
     float shimmer = 0.7 + 0.3 * sin(lightDist * 15.0 - t * uGodRaysSpeed * 2.0 + fi);
     float audioRay = uSpectrum[int(mod(fi * 4.0, 64.0))] * 0.3;
     float rayIntensity = alignment * rayFade * shimmer * (0.15 + audioRay);
@@ -7347,7 +7491,7 @@ uniform float uDustStormVisibility;`,
   col += getPaletteColor(0.7) * devilMask * 0.3;
 
   float fogDistance = length(centered);
-  float fogDensity = smoothstep(visibility, 0.0, fogDistance);
+  float fogDensity = (1.0 - smoothstep(0.0, visibility, fogDistance));
   col *= fogDensity;
   vec3 skyColor = getPaletteColor(0.9) * 0.15;
   col = mix(skyColor, col, fogDensity);
@@ -7410,7 +7554,7 @@ uniform float uConstellationTwinkle;`,
         vec2 lineNorm = lineDir / max(lineLen, 0.001);
         float proj = clamp(dot(toPixel, lineNorm), 0.0, lineLen);
         float perpDist = length(toPixel - lineNorm * proj);
-        float line = smoothstep(0.002, 0.0, perpDist);
+        float line = (1.0 - smoothstep(0.0, 0.002, perpDist));
         float audioLine = uSpectrum[int(mod(float(i + j) * 2.0, 64.0))] * 0.5;
         col += getPaletteColor(0.6) * line * lineAlpha * (0.15 + audioLine) * min(starBright[i], starBright[j]);
       }
@@ -7493,12 +7637,12 @@ uniform float uWhirlpoolFoam;`,
   vec3 col = mix(deepColor, waterColor, armPattern);
   float foamLine = smoothstep(0.6, 0.7, armPattern + spiralNoise * foam);
   col = mix(col, foamColor, foamLine * 0.5);
-  float centerPull = smoothstep(0.15, 0.0, dist);
+  float centerPull = (1.0 - smoothstep(0.0, 0.15, dist));
   col = mix(col, vec3(0.0), centerPull * 0.8);
   float ringHighlight = sin(dist * 40.0 - t * uWhirlpoolSpeed * 3.0) * 0.5 + 0.5;
   col += getPaletteColor(0.4) * ringHighlight * 0.1 * armPattern;
   float edgeWaves = sin(angle * 8.0 + dist * 20.0 - t * uWhirlpoolSpeed * 2.0) * 0.02;
-  col += getPaletteColor(0.9) * smoothstep(0.01, 0.0, abs(dist - 0.35 + edgeWaves) - 0.005) * 0.3;
+  col += getPaletteColor(0.9) * (1.0 - smoothstep(0.0, 0.01, abs(dist - 0.35 + edgeWaves) - 0.005)) * 0.3;
   col *= 0.7 + audio * 0.3;
   return col * uWhirlpoolOpacity;
 }`,
@@ -7531,7 +7675,7 @@ uniform float uFireworkParticleSize;`,
     );
     float launchPhase = smoothstep(0.0, 0.3, burstTime);
     vec2 launchPos = burstOrigin + vec2(0.0, launchPhase * 0.35);
-    float launchGlow = smoothstep(0.3, 0.0, burstTime) * 0.005 / (length(centered - launchPos) * length(centered - launchPos) + 0.0001);
+    float launchGlow = (1.0 - smoothstep(0.0, 0.3, burstTime)) * 0.005 / (length(centered - launchPos) * length(centered - launchPos) + 0.0001);
     col += getPaletteColor(0.9) * launchGlow * 0.3;
     if (burstTime > 0.3) {
       float explodeAge = burstTime - 0.3;
@@ -7600,7 +7744,7 @@ uniform float uCrystalCaveRefract;`,
     if (i >= density * 16.0) break;
     float r = mix(outerRadius, innerRadius, i / (density * 16.0));
     float wobble = fbm(vec2(angle * 2.0 + i * 0.4, i * 1.7)) * 0.04;
-    float band = smoothstep(0.012, 0.0, abs(dist - r - wobble));
+    float band = (1.0 - smoothstep(0.0, 0.012, abs(dist - r - wobble)));
     vec3 bandColor = getPaletteColor(i / 16.0 + fbm(vec2(i * 0.3, angle)) * 0.2);
     float bandBright = 0.4 + 0.3 * sin(i * 1.2 + angle * 3.0);
     col += bandColor * band * bandBright * cavityMask * shellMask;
@@ -7613,7 +7757,7 @@ uniform float uCrystalCaveRefract;`,
   float facetCount = 6.0 + floor(density * 6.0);
   float facetAngle = mod(angle + t * uCrystalCaveSpeed * 0.05, 6.2832 / facetCount);
   float facet = 6.2832 / facetCount;
-  float facetLine = smoothstep(0.02, 0.005, abs(facetAngle - facet * 0.5));
+  float facetLine = (1.0 - smoothstep(0.005, 0.02, abs(facetAngle - facet * 0.5)));
   float cavityBright = exp(-dist * 3.0 / innerRadius) * (1.0 - cavityMask);
   vec3 facetColor = getPaletteColor(0.4 + sin(angle * facetCount * 0.5 + t * uCrystalCaveSpeed * 0.2) * 0.15);
   float shimmer = sin(dist * 40.0 - t * uCrystalCaveSpeed * 2.0 + angle * facetCount) * 0.5 + 0.5;
@@ -7708,6 +7852,1378 @@ uniform float uVolcanoLavaFlow;`,
 `
   },
 
+
+  {
+  id: 'gen-laser-fan',
+  uniforms: `uniform float uLaserFanEnabled;
+uniform float uLaserFanOpacity;
+uniform float uLaserFanSpeed;
+uniform float uLaserFanBeams;
+uniform float uLaserFanSpread;
+uniform float uLaserFanIntensity;`,
+  functions: `vec3 laserFan(vec2 uv, float t) {
+  // Festival laser fan: thin beams from a pivot below the frame, slowly
+  // swaying, each beam driven by its own spectrum band, beat-driven flash.
+  vec2 p = uv - vec2(0.5, -0.35);
+  p.x *= uAspect;
+  float audio = clamp(uRms * 1.4, 0.0, 1.5);
+  float beat = smoothstep(0.35, 0.9, uPeak);
+  float r = length(p);
+  float ang = atan(p.x, p.y); // pivot is BELOW the frame: 0 rad = straight up
+  float beams = clamp(uLaserFanBeams, 3.0, 32.0);
+  float spread = uLaserFanSpread * (0.75 + 0.25 * audio);
+  float sway = sin(t * 0.4 * uLaserFanSpeed) * 0.35;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 32; k++) {
+    float fk = float(k);
+    if (fk >= beams) break;
+    float fr = fk / max(beams - 1.0, 1.0);
+    float base = (fr - 0.5) * spread;
+    float wobble = sin(t * uLaserFanSpeed * 2.2 + fk * 1.7) * 0.045 * (0.4 + beat);
+    float a = base + sway * sin(fr * 3.14159) + wobble;
+    float d = abs(ang - a);
+    float core = exp(-d * d * 5200.0);      // razor-thin beam line
+    float glow = exp(-d * d * 220.0) * 0.35; // soft halo around it
+    float band = uSpectrum[int(mod(fk * 5.0, 64.0))] * 1.6;
+    float energy = 0.55 + 0.45 * band + beat * 0.5;
+    float reach = exp(-r * 0.35);
+    col += getPaletteColor(fract(0.15 + fr * 0.7 + t * 0.01)) * (core + glow) * reach * energy;
+    col += vec3(core * reach * 0.6);        // white-hot center line
+  }
+  // pivot flare brightens on hits
+  col += getPaletteColor(0.85) * exp(-r * 9.0) * (0.4 + beat * 0.8);
+  col *= uLaserFanIntensity;
+  return col * uLaserFanOpacity;
+}`,
+  mainCall: `  if (uLaserFanEnabled > 0.5) color += laserFan(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-beam-array',
+  uniforms: `uniform float uBeamArrayEnabled;
+uniform float uBeamArrayOpacity;
+uniform float uBeamArrayHeads;
+uniform float uBeamArraySweep;
+uniform float uBeamArraySpeed;
+uniform float uBeamArrayIntensity;`,
+  functions: `vec3 beamArray(vec2 uv, float t) {
+  // Wall of moving-head beams: a row of fixtures above the frame, each
+  // sweeping at its own rate, heads mapped across spectrum bands.
+  vec2 p = uv - vec2(0.5, 1.25);
+  p.x *= uAspect;
+  float heads = clamp(uBeamArrayHeads, 2.0, 24.0);
+  float beat = smoothstep(0.4, 0.95, uPeak);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 24; k++) {
+    float fk = float(k);
+    if (fk >= heads) break;
+    float hx = (fk + 0.5) / heads - 0.5; // fixture x offset, -0.5..0.5
+    vec2 hp = p - vec2(hx * uAspect, 0.0);
+    float ha = atan(hp.x, -hp.y);        // 0 rad = straight down
+    float phase = t * uBeamArraySpeed * (1.1 + 0.35 * sin(fk * 2.399));
+    float sweepA = sin(phase + fk * 0.7) * uBeamArraySweep;
+    float d = abs(ha - sweepA);
+    float width = 0.012 + 0.02 * beat;   // beams thicken on hits
+    float core = exp(-(d * d) / (width * width));
+    float halo = exp(-(d * d) / (width * width * 9.0)) * 0.30;
+    float band = uSpectrum[int(mod(fk * 7.0, 64.0))];
+    float energy = 0.5 + 0.6 * band + beat * 0.4;
+    float reach = exp(-length(hp) * 0.25);
+    col += getPaletteColor(fract(fk / heads * 0.9 + t * 0.02)) * (core + halo) * reach * energy;
+    col += vec3(core * reach * 0.5);
+  }
+  col *= uBeamArrayIntensity;
+  return col * uBeamArrayOpacity;
+}`,
+  mainCall: `  if (uBeamArrayEnabled > 0.5) color += beamArray(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-mirrorball',
+  uniforms: `uniform float uMirrorballEnabled;
+uniform float uMirrorballOpacity;
+uniform float uMirrorballSpeed;
+uniform float uMirrorballFacets;
+uniform float uMirrorballGlint;
+uniform float uMirrorballIntensity;`,
+  functions: `vec3 mirrorball(vec2 uv, float t) {
+  // Classic disco ball: a rotating latitude/longitude facet lattice with
+  // per-facet specular glints, a traveling key-light highlight, and a soft
+  // light spill glow around the ball.
+  vec2 p = (uv - vec2(0.5, 0.55)) * vec2(uAspect, 1.0);
+  float R = 0.34;
+  float d = length(p);
+  float ball = (1.0 - smoothstep(R - 0.01, R, d)); // 1 inside the ball
+  float spin = t * uMirrorballSpeed;
+  float c = cos(spin * 0.3), s = sin(spin * 0.3);
+  vec2 q = mat2(c, -s, s, c) * p;
+  float lat = asin(clamp(q.y / R, -1.0, 1.0));
+  float lon = atan(q.x, sqrt(max(R * R - q.y * q.y, 0.0001)));
+  float facets = clamp(uMirrorballFacets, 6.0, 48.0);
+  vec2 grid = vec2(lon, lat) * facets * 0.32 + vec2(spin * facets * 0.05, 0.0);
+  vec2 cell = floor(grid);
+  vec2 f = fract(grid) - 0.5;
+  float h = hash21(cell);
+  float sparkle = pow(max(h - 0.35, 0.0) / 0.65, 3.0);
+  float phase = fract(h * 7.0 + spin * (0.5 + h));
+  float glint = smoothstep(0.92, 1.0, 1.0 - abs(phase - 0.5) * 2.0);
+  float edge = (1.0 - smoothstep(0.42, 0.5, max(abs(f.x), abs(f.y)))); // tile mortar
+  vec2 lightDir = normalize(vec2(cos(spin * 0.5), 0.6 + 0.3 * sin(spin * 0.23)));
+  float lambert = clamp(dot(normalize(p), lightDir) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 base = mix(vec3(0.04, 0.05, 0.09), getPaletteColor(0.75), 0.35 + 0.4 * lambert);
+  vec3 col = base * ball;
+  col += getPaletteColor(fract(h)) * sparkle * glint * edge * ball * uMirrorballGlint * (1.2 + uRms * 1.5);
+  float hl = exp(-pow(length(p - lightDir * R * 0.55), 2.0) * 60.0);
+  col += vec3(hl) * ball * 0.8; // traveling specular highlight
+  col += getPaletteColor(0.6) * exp(-max(d - R, 0.0) * 6.0) * 0.25 * (0.4 + uRms);
+  col *= uMirrorballIntensity;
+  return col * uMirrorballOpacity;
+}`,
+  mainCall: `  if (uMirrorballEnabled > 0.5) color += mirrorball(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-searchlight',
+  uniforms: `uniform float uSearchlightEnabled;
+uniform float uSearchlightOpacity;
+uniform float uSearchlightBeams;
+uniform float uSearchlightSpread;
+uniform float uSearchlightSpeed;
+uniform float uSearchlightIntensity;`,
+  functions: `vec3 searchlight(vec2 uv, float t) {
+  // Venue searchlights: wide, soft sky beams from below the frame crossing
+  // slowly — the pre-show / ballad look.
+  vec2 p = uv - vec2(0.5, -0.3);
+  p.x *= uAspect;
+  float r = length(p);
+  // pivot BELOW the frame: atan(p.x, p.y) so 0 rad = straight up. The
+  // original atan(p.x, -p.y) pointed every beam ~pi rad away — pure black.
+  float ang = atan(p.x, p.y);
+  float beams = clamp(uSearchlightBeams, 2.0, 8.0);
+  float beat = smoothstep(0.45, 0.95, uPeak);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 8; k++) {
+    float fk = float(k);
+    if (fk >= beams) break;
+    float fr = (fk + 0.5) / beams;
+    float base = (fr - 0.5) * uSearchlightSpread;
+    float a = base + sin(t * uSearchlightSpeed * (0.6 + 0.3 * fk) + fk * 2.1) * 0.28;
+    float d = abs(ang - a);
+    float width = 0.028 + beat * 0.012;
+    float core = exp(-(d * d) / (width * width));
+    float halo = exp(-(d * d) / (width * width * 16.0)) * 0.35;
+    float reach = exp(-r * 0.22) * (0.65 + 0.35 * uRms);
+    col += getPaletteColor(fract(0.1 + fr * 0.8)) * (core * 0.7 + halo) * reach;
+    col += vec3(core * reach * 0.35);
+  }
+  col *= uSearchlightIntensity;
+  return col * uSearchlightOpacity;
+}`,
+  mainCall: `  if (uSearchlightEnabled > 0.5) color += searchlight(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-gobo-projector',
+  uniforms: `uniform float uGoboProjectorEnabled;
+uniform float uGoboProjectorOpacity;
+uniform float uGoboProjectorSpeed;
+uniform float uGoboProjectorPattern;
+uniform float uGoboProjectorSpread;
+uniform float uGoboProjectorIntensity;`,
+  functions: `vec3 goboProjector(vec2 uv, float t) {
+  // Rotating gobo wheel projected through haze: a cone of light from a
+  // fixture above the frame, patterned by a spinning gobo, textured with fbm
+  // so the beam reads as volumetric.
+  vec2 pivot = vec2(0.5, 1.45);
+  vec2 p = (uv - pivot) * vec2(uAspect, 1.0);
+  float r = length(p);
+  float ang = atan(p.x, -p.y);
+  float beat = smoothstep(0.4, 0.95, uPeak);
+  float spin = t * uGoboProjectorSpeed;
+  float coneHalf = uGoboProjectorSpread * 0.5;
+  float cone = (1.0 - smoothstep(coneHalf * 0.55, coneHalf, abs(ang)));
+  float a = ang * 57.2958 + spin * 40.0; // degrees, rotating with the wheel
+  float pat;
+  float sel = floor(uGoboProjectorPattern + 0.5);
+  if (sel < 0.5) {
+    pat = (1.0 - smoothstep(0.55, 0.62, fract(a / 60.0))); // six lit sectors
+  } else if (sel < 1.5) {
+    pat = 0.5 + 0.5 * sin(r * 60.0 - spin * 3.0); // concentric rings
+  } else if (sel < 2.5) {
+    pat = 0.5 + 0.5 * sin(a * 2.0 + r * 30.0 - spin * 2.0); // spiral
+  } else if (sel < 3.5) {
+    vec2 g = vec2(a / 90.0, r * 8.0); // dot lattice
+    pat = (1.0 - smoothstep(0.12, 0.28, length(fract(g) - 0.5)));
+  } else {
+    pat = 0.5 + 0.5 * fbm(vec2(a / 180.0, r * 3.0 - spin)); // cloud gobo
+  }
+  float haze = 0.72 + 0.28 * fbm(uv * 3.0 + vec2(0.0, t * 0.1));
+  float reach = exp(-r * 0.9);
+  vec3 col = getPaletteColor(fract(r * 0.4 + t * 0.02)) * pat * cone * haze * reach;
+  col += vec3(cone * reach * 0.08); // faint beam body between gobo slots
+  col *= 0.75 + 0.5 * beat + uRms * 0.5;
+  col *= uGoboProjectorIntensity;
+  return col * uGoboProjectorOpacity;
+}`,
+  mainCall: `  if (uGoboProjectorEnabled > 0.5) color += goboProjector(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-scanner-sweep',
+  uniforms: `uniform float uScannerSweepEnabled;
+uniform float uScannerSweepOpacity;
+uniform float uScannerSweepScanners;
+uniform float uScannerSweepSpeed;
+uniform float uScannerSweepIntensity;`,
+  functions: `vec3 scannerSweep(vec2 uv, float t) {
+  // Club scanners: fixtures at the frame edges sweeping thin blades of light
+  // across the room, each on its own rate and spectrum band.
+  float scanners = clamp(uScannerSweepScanners, 2.0, 6.0);
+  float beat = smoothstep(0.4, 0.95, uPeak);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= scanners) break;
+    float fromLeft = (mod(fk, 2.0) < 0.5) ? 1.0 : 0.0;
+    vec2 pivot = vec2((fromLeft > 0.5 ? -0.15 : 1.15) * uAspect, 0.5 + 0.35 * sin(fk * 1.3));
+    vec2 p = uv * vec2(uAspect, 1.0) - pivot;
+    float ang = atan(p.y, p.x);
+    float sweep = sin(t * uScannerSweepSpeed * (0.7 + 0.2 * fk) + fk * 2.4) * 0.85;
+    float aim = (fromLeft > 0.5) ? 0.0 : 3.14159;
+    float d = abs(atan(sin(ang - (aim + sweep)), cos(ang - (aim + sweep)))); // wrapped
+    float core = exp(-d * d * 900.0);
+    float halo = exp(-d * d * 150.0) * 0.35;
+    float reach = exp(-length(p) * 0.5);
+    float band = uSpectrum[int(mod(fk * 11.0, 64.0))];
+    col += getPaletteColor(fract(fk * 0.23 + t * 0.01)) * (core + halo) * reach * (0.6 + 0.6 * band + beat * 0.3);
+    col += vec3(core * reach * 0.4);
+  }
+  col *= uScannerSweepIntensity;
+  return col * uScannerSweepOpacity;
+}`,
+  mainCall: `  if (uScannerSweepEnabled > 0.5) color += scannerSweep(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-led-chase',
+  uniforms: `uniform float uLedChaseEnabled;
+uniform float uLedChaseOpacity;
+uniform float uLedChaseSpeed;
+uniform float uLedChaseColumns;
+uniform float uLedChaseRows;
+uniform float uLedChaseIntensity;`,
+  functions: `vec3 ledChase(vec2 uv, float t) {
+  // LED wall chase: a pixel grid of running lit blocks, rows alternating
+  // direction, each row driven by its own spectrum band.
+  float cols = clamp(uLedChaseColumns, 8.0, 64.0);
+  float rows = clamp(uLedChaseRows, 4.0, 32.0);
+  vec2 g = uv * vec2(cols, rows);
+  vec2 cell = floor(g);
+  vec2 f = fract(g);
+  // square LED pixels with dark mortar between them
+  float body = step(0.12, f.x) * step(f.x, 0.88) * step(0.15, f.y) * step(f.y, 0.85);
+  float dir = (mod(cell.y, 2.0) < 0.5) ? 1.0 : -1.0;
+  float head = (dir > 0.0) ? cell.x : (cols - 1.0 - cell.x);
+  float phase = fract(head / cols - t * uLedChaseSpeed * 0.5);
+  float chase = smoothstep(0.55, 0.8, phase) * ((1.0 - smoothstep(0.9, 1.0, phase)));
+  float band = uSpectrum[int(mod(cell.y * 2.0, 64.0))] * 1.5;
+  float energy = 0.35 + 0.65 * chase * (0.5 + band) + uRms * 0.35;
+  vec3 col = getPaletteColor(fract(cell.y / rows * 0.85 + t * 0.03)) * body * energy;
+  col += vec3(body * chase * 0.25 * (0.5 + uPeak)); // hot sheen on chase cells
+  col *= uLedChaseIntensity;
+  return col * uLedChaseOpacity;
+}`,
+  mainCall: `  if (uLedChaseEnabled > 0.5) color += ledChase(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-led-strip',
+  uniforms: `uniform float uLedStripEnabled;
+uniform float uLedStripOpacity;
+uniform float uLedStripStrips;
+uniform float uLedStripSpeed;
+uniform float uLedStripIntensity;`,
+  functions: `vec3 ledStrip(vec2 uv, float t) {
+  // Stacked pixel strips with comet chases running along each strip,
+  // alternating direction, hue sliding along the strip over time.
+  float strips = clamp(uLedStripStrips, 2.0, 16.0);
+  float px = 24.0; // pixels per strip
+  float row = floor(uv.y * strips);
+  float fy = fract(uv.y * strips);
+  float inStrip = (1.0 - smoothstep(0.15, 0.25, abs(fy - 0.5)));
+  float x = uv.x * px;
+  float cellx = floor(x);
+  float fx = fract(x);
+  float dotBody = step(0.15, fx) * step(fx, 0.85);
+  float dir = (mod(row, 2.0) < 0.5) ? 1.0 : -1.0;
+  float headPos = mod(t * uLedStripSpeed * 8.0 * (0.8 + 0.4 * uRms) + row * 3.0, px + 8.0) - 4.0;
+  if (dir < 0.0) headPos = px - headPos;
+  float d = headPos - cellx; // >0: cell is behind the head (tail)
+  float comet = (d >= 0.0) ? exp(-d * 0.45) : exp(d * 6.0);
+  float band = uSpectrum[int(mod(row * 4.0, 64.0))] * 1.4;
+  float energy = comet * (0.55 + band) + uRms * 0.2;
+  vec3 col = getPaletteColor(fract(cellx / px + t * 0.05 + row * 0.12)) * inStrip * dotBody * energy;
+  col += vec3(inStrip * dotBody * comet * 0.2 * uPeak); // hot head sheen
+  col *= uLedStripIntensity;
+  return col * uLedStripOpacity;
+}`,
+  mainCall: `  if (uLedStripEnabled > 0.5) color += ledStrip(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-led-matrix',
+  uniforms: `uniform float uLedMatrixEnabled;
+uniform float uLedMatrixOpacity;
+uniform float uLedMatrixSpeed;
+uniform float uLedMatrixDensity;
+uniform float uLedMatrixIntensity;`,
+  functions: `vec3 ledMatrix(vec2 uv, float t) {
+  // Pixel-mapped matrix wall: a dot grid carrying a center-out ripple,
+  // each dot shaded by its own spectrum slot, beat-punched sheen.
+  float dens = clamp(uLedMatrixDensity, 8.0, 48.0);
+  vec2 grid = uv * dens;
+  vec2 cell = floor(grid);
+  vec2 f = fract(grid) - 0.5;
+  float dotBody = (1.0 - smoothstep(0.3, 0.38, length(f)));
+  vec2 c = (cell + 0.5) / dens - 0.5;
+  float dist = length(c) * 2.0;
+  float ripple = 0.5 + 0.5 * sin(dist * 12.0 - t * uLedMatrixSpeed * 4.0);
+  ripple *= exp(-dist * 1.2);
+  float band = uSpectrum[int(mod((cell.x + cell.y) * 1.5, 64.0))];
+  float energy = 0.3 + 0.7 * ripple * (0.4 + band * 1.6) + uRms * 0.4;
+  vec3 col = getPaletteColor(fract(dist * 0.5 - t * 0.02)) * dotBody * energy;
+  col += vec3(dotBody * ripple * uPeak * 0.3);
+  col *= uLedMatrixIntensity;
+  return col * uLedMatrixOpacity;
+}`,
+  mainCall: `  if (uLedMatrixEnabled > 0.5) color += ledMatrix(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-spotlight-circle',
+  uniforms: `uniform float uSpotlightCircleEnabled;
+uniform float uSpotlightCircleOpacity;
+uniform float uSpotlightCircleSize;
+uniform float uSpotlightCircleFocus;
+uniform float uSpotlightCircleSpeed;
+uniform float uSpotlightCircleIntensity;`,
+  functions: `vec3 spotlightCircle(vec2 uv, float t) {
+  // Follow-spot pool with a silhouetted figure: a soft light circle drifting
+  // on a dark stage, a head-and-shoulders silhouette standing in it, dust
+  // motes catching the beam.
+  vec2 p = uv - vec2(0.5, 0.52);
+  p.x *= uAspect;
+  vec2 c = vec2(sin(t * 0.23 * uSpotlightCircleSpeed), 0.5 * cos(t * 0.17 * uSpotlightCircleSpeed)) * 0.12;
+  vec2 q = p - c;
+  float rr = length(q) / max(uSpotlightCircleSize, 0.05);
+  float pool = (1.0 - smoothstep(0.55, 1.0, rr));
+  float hot = (1.0 - smoothstep(0.0, 0.5, rr));
+  // abstract silhouette: head circle + rounded torso, clamped to the pool
+  float head = length((q - vec2(0.0, 0.10)) / vec2(0.035, 0.045));
+  float torso = length(max(abs(q - vec2(0.0, -0.03)) - vec2(0.030, 0.09), 0.0) / vec2(0.05, 0.07));
+  float figure = ((1.0 - smoothstep(0.9, 1.1, min(head, torso)))) * step(q.y, 0.145) * pool;
+  figure = clamp(figure, 0.0, 1.0);
+  float shade = 1.0 - figure * clamp(0.9 * uSpotlightCircleFocus, 0.0, 0.95);
+  vec3 col = mix(getPaletteColor(0.8), vec3(1.0), 0.55) * pool * shade * (0.55 + 0.45 * uRms);
+  col += vec3(hot * shade * 0.25);
+  // dust motes in the beam
+  float mote = fbm(uv * 14.0 + vec2(0.0, t * 0.05));
+  col += getPaletteColor(0.65) * pool * smoothstep(0.55, 0.85, mote) * 0.12;
+  col *= uSpotlightCircleIntensity;
+  return col * uSpotlightCircleOpacity;
+}`,
+  mainCall: `  if (uSpotlightCircleEnabled > 0.5) color += spotlightCircle(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-blinder-wash',
+  uniforms: `uniform float uBlinderWashEnabled;
+uniform float uBlinderWashOpacity;
+uniform float uBlinderWashBanks;
+uniform float uBlinderWashSensitivity;
+uniform float uBlinderWashIntensity;`,
+  functions: `vec3 blinderWash(vec2 uv, float t) {
+  // Wall of blinder fixtures washing the frame on slow swells. FLASH-SAFE BY
+  // DESIGN (v2, after the v1 design failed audit-flashing-v2 at 7 red
+  // flashes/sec): RMS itself ripples at audio rate, so instantaneous-audio
+  // brightness modulation is gone. A slow swell oscillator carries the look;
+  // audio only trims amplitude by <=15%, keeping frame-to-frame luma swing
+  // below the WCAG transition depth at any RMS ripple rate.
+  float banks = clamp(uBlinderWashBanks, 2.0, 8.0);
+  float aud = smoothstep(0.15, 0.85, uRms);
+  float osc = 0.5 + 0.5 * sin(t * 0.55 - 0.8 * sin(t * 0.13)); // slow swell
+  float swell = osc * osc;
+  // v3: the v2 design overcorrected into near-black (audit yMax 16-46 vs
+  // bar 48). Flash safety lives in the RATE — the swell cycle is ~11s, so
+  // ~2 luminance transitions per cycle, orders below the 3/s threshold —
+  // so depth can carry the look.
+  float wash = 0.18 + 0.50 * swell;
+  // fixture housings along the top, banks lit by the same slow phase
+  float bank = floor(uv.x * banks);
+  float seg = step(0.15, fract(uv.x * banks)) * step(fract(uv.x * banks), 0.85);
+  float housing = (1.0 - smoothstep(0.05, 0.09, uv.y));
+  float lensBank = smoothstep(0.35, 0.65, 0.5 + 0.45 * sin(t * 0.35 + bank * 2.1));
+  float lens = housing * seg * lensBank;
+  vec3 col = mix(getPaletteColor(0.9), vec3(1.0), 0.75) * wash * exp(-uv.y * 1.6);
+  col += vec3(lens * (0.3 + 0.35 * swell));
+  float trimDepth = clamp(uBlinderWashSensitivity, 0.0, 3.0) * 0.05; // <=15%, 5% at default
+  col *= (1.0 - trimDepth * aud) * uBlinderWashIntensity; // rate safety, no extra output cap
+  return col * uBlinderWashOpacity;
+}`,
+  mainCall: `  if (uBlinderWashEnabled > 0.5) color += blinderWash(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-strobe-curtain',
+  uniforms: `uniform float uStrobeCurtainEnabled;
+uniform float uStrobeCurtainOpacity;
+uniform float uStrobeCurtainRate;
+uniform float uStrobeCurtainWidth;
+uniform float uStrobeCurtainIntensity;`,
+  functions: `vec3 strobeCurtain(vec2 uv, float t) {
+  // A curtain strobe line across mid-frame. FLASH-SAFE BY DESIGN: flash rate
+  // is hard-clamped below 3/sec (WCAG general-flash threshold), the lit area
+  // is a narrow band, and the brightness swing is capped. Must still pass
+  // audit-flashing-v2 before live use.
+  float rate = clamp(uStrobeCurtainRate, 0.5, 2.7); // flashes/sec, never above 2.7
+  float period = 1.0 / rate;
+  float ph = fract(t / period);
+  // smooth pulse: fast attack, quick decay, dark rest of the cycle
+  float pulse = smoothstep(0.0, 0.04, ph) * exp(-ph * 7.0);
+  float y = abs(uv.y - 0.5);
+  float row = (1.0 - smoothstep(uStrobeCurtainWidth, uStrobeCurtainWidth * 1.6, y));
+  float swing = 0.02 + 0.5 * pulse * row; // capped: partial coverage, low peak
+  vec3 col = mix(vec3(1.0), getPaletteColor(0.85), 0.35) * swing;
+  // faint idle line so the curtain is locatable between flashes
+  col += getPaletteColor(0.6) * row * 0.03;
+  col *= uStrobeCurtainIntensity;
+  return col * uStrobeCurtainOpacity;
+}`,
+  mainCall: `  if (uStrobeCurtainEnabled > 0.5) color += strobeCurtain(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-laser-tunnel',
+  uniforms: `uniform float uLaserTunnelEnabled;
+uniform float uLaserTunnelOpacity;
+uniform float uLaserTunnelSpeed;
+uniform float uLaserTunnelRings;
+uniform float uLaserTunnelSectors;
+uniform float uLaserTunnelIntensity;`,
+  functions: `vec3 laserTunnel(vec2 uv, float t) {
+  // Laser tunnel: concentric rings receding from the center with depth
+  // acceleration, angularly segmented and rotating — the trance tunnel look.
+  vec2 p = uv - 0.5;
+  p.x *= uAspect;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float rings = clamp(uLaserTunnelRings, 3.0, 24.0);
+  float spacing = 0.42 / rings;
+  // accelerating depth: rings bunch up as they rush outward
+  float depth = pow(max(r, 0.0001), 0.75) - t * uLaserTunnelSpeed * 0.22;
+  float fr = fract(depth / spacing);
+  float ring = (1.0 - smoothstep(0.04, 0.14, min(fr, 1.0 - fr)));
+  // rotating angular segmentation
+  float sectors = clamp(uLaserTunnelSectors, 2.0, 16.0);
+  float seg = 0.7 + 0.3 * sin(a * sectors * 0.5 + t * 1.5);
+  // per-ring spectrum energy: outer rings ride higher bands
+  float ringIndex = mod(floor(depth / spacing), 64.0);
+  float band = uSpectrum[int(ringIndex)] * 1.5;
+  float beat = smoothstep(0.4, 0.95, uPeak);
+  float energy = (0.45 + 0.55 * band + beat * 0.35) * seg;
+  vec3 col = getPaletteColor(fract(depth * 0.6 + t * 0.02)) * ring * energy;
+  col += vec3(ring * energy * 0.25); // hot ring core
+  // center glare on hits
+  col += getPaletteColor(0.9) * exp(-r * 14.0) * (0.15 + beat * 0.5);
+  col *= uLaserTunnelIntensity;
+  return col * uLaserTunnelOpacity;
+}`,
+  mainCall: `  if (uLaserTunnelEnabled > 0.5) color += laserTunnel(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-drop-shockwave',
+  uniforms: `uniform float uDropShockwaveEnabled;
+uniform float uDropShockwaveOpacity;
+uniform float uDropShockwaveRate;
+uniform float uDropShockwaveRings;
+uniform float uDropShockwaveDebris;
+uniform float uDropShockwaveIntensity;`,
+  functions: `vec3 dropShockwave(vec2 uv, float t) {
+  // Drop impact: expanding shockwave rings with radial debris streaks.
+  // Flash-safe: thin moving rings only — never large-area luma swings.
+  vec2 p = uv - 0.5;
+  p.x *= uAspect;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float rate = max(uDropShockwaveRate, 0.05);
+  float ringCount = clamp(uDropShockwaveRings, 1.0, 6.0);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= ringCount) break;
+    float birth = (floor(t * rate) - fk) / rate;
+    float age = t - birth;
+    if (age < 0.0 || age > 2.5) continue;
+    float radius = age * 0.9;
+    float w = 0.015 + age * 0.02;
+    float ring = exp(-pow((r - radius) / w, 2.0)) * exp(-age * 1.8);
+    float fresh = (1.0 - smoothstep(0.0, 0.35, age)); // hot flash of youth on the ring itself
+    col += getPaletteColor(fract(0.2 + fk * 0.15 + t * 0.05)) * ring * (0.5 + 0.5 * fresh + uPeak * 0.4);
+    col += vec3(ring * fresh * 0.4);
+    // radial debris streaks ride just outside each ring
+    float debris = pow(max(0.0, sin(a * 18.0 + birth * 7.0 + fk)), 6.0);
+    float dZone = exp(-pow((r - radius - 0.05) / 0.09, 2.0)) * exp(-age * 2.2);
+    col += getPaletteColor(fract(0.6 + fk * 0.1)) * debris * dZone * uDropShockwaveDebris * (0.4 + uRms);
+  }
+  col *= uDropShockwaveIntensity;
+  return col * uDropShockwaveOpacity;
+}`,
+  mainCall: `  if (uDropShockwaveEnabled > 0.5) color += dropShockwave(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-beat-ring',
+  uniforms: `uniform float uBeatRingEnabled;
+uniform float uBeatRingOpacity;
+uniform float uBeatRingRings;
+uniform float uBeatRingSpeed;
+uniform float uBeatRingIntensity;`,
+  functions: `vec3 beatRing(vec2 uv, float t) {
+  // Concentric pulse rings: inner rings breathe hardest on the kick,
+  // activation travels outward. Thin rings, small area — flash-safe.
+  vec2 p = uv - 0.5;
+  p.x *= uAspect;
+  float r = length(p);
+  float n = clamp(uBeatRingRings, 1.0, 8.0);
+  float beat = smoothstep(0.35, 0.9, uPeak);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 8; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float base = 0.12 + fk * 0.11;
+    float radius = base + beat * 0.08 * (1.0 - fk / n);
+    float w = 0.012 + 0.008 * beat;
+    float ring = exp(-pow((r - radius) / w, 2.0));
+    float phase = sin(t * uBeatRingSpeed * 2.0 - fk * 0.7);
+    float gate = smoothstep(-0.2, 0.4, phase);
+    col += getPaletteColor(fract(0.1 + fk / n * 0.8)) * ring * gate * (0.5 + 0.5 * beat);
+    col += vec3(ring * gate * 0.15);
+  }
+  col *= uBeatRingIntensity;
+  return col * uBeatRingOpacity;
+}`,
+  mainCall: `  if (uBeatRingEnabled > 0.5) color += beatRing(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-riser',
+  uniforms: `uniform float uRiserEnabled;
+uniform float uRiserOpacity;
+uniform float uRiserCycle;
+uniform float uRiserStreaks;
+uniform float uRiserIntensity;`,
+  functions: `vec3 riser(vec2 uv, float t) {
+  // Build-moment visual: comet streaks rising faster and faster across an
+  // accelerating cycle, sky brightening toward the climax, then reset.
+  // The 4-16s cycle makes luma change slowly — flash-safe by construction.
+  float cycle = max(uRiserCycle, 1.0);
+  float phase = fract(t / cycle);   // 0..1 across the build
+  float accel = phase * phase;      // energy accelerates toward the drop
+  float streaks = clamp(uRiserStreaks, 8.0, 64.0);
+  vec3 col = vec3(0.0);
+  float scroll = (t / cycle) * (1.0 + 3.0 * accel) * 4.0;
+  // rising comet lanes, per-column hash speed and offset
+  float laneId = floor(uv.x * streaks * 0.5);
+  float h1 = hash21(vec2(laneId, 7.0));
+  float y = fract(uv.y + scroll * (0.6 + 0.8 * h1) + h1 * 3.0);
+  float tail = pow(y, 4.0);
+  float lane = smoothstep(0.35, 0.65, hash21(vec2(laneId, 13.0)));
+  col += getPaletteColor(fract(0.3 + h1 * 0.4)) * tail * lane * (0.15 + 0.85 * accel);
+  // sky glow intensifies with the build, brightest at the top
+  col += getPaletteColor(0.85) * pow(phase, 2.0) * smoothstep(0.2, 1.0, uv.y) * 0.35;
+  // rising ember dots
+  float dphase = floor(uv.x * streaks) * 0.618;
+  float dy = fract(uv.y * 2.0 - scroll * 1.5 + dphase);
+  col += vec3(smoothstep(0.97, 1.0, dy) * 0.3) * (0.3 + 0.7 * accel) * lane;
+  col *= uRiserIntensity;
+  return col * uRiserOpacity;
+}`,
+  mainCall: `  if (uRiserEnabled > 0.5) color += riser(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-confetti-cannon',
+  uniforms: `uniform float uConfettiCannonEnabled;
+uniform float uConfettiCannonOpacity;
+uniform float uConfettiCannonBursts;
+uniform float uConfettiCannonPieces;
+uniform float uConfettiCannonSpread;
+uniform float uConfettiCannonIntensity;`,
+  functions: `vec3 confettiCannon(vec2 uv, float t) {
+  // Periodic confetti bursts from alternating corners: tumbling paper rects
+  // on ballistic arcs. Small moving pieces — flash-safe.
+  float burstRate = max(uConfettiCannonBursts, 0.05);
+  float burstIdx = floor(t * burstRate);
+  float age = fract(t * burstRate) / burstRate; // seconds since the burst
+  float pieces = clamp(uConfettiCannonPieces, 16.0, 128.0);
+  vec2 p = uv - 0.5;
+  p.x *= uAspect;
+  float side = mod(burstIdx, 3.0);
+  vec2 origin = (side < 0.5) ? vec2(-0.55, -0.55) : ((side < 1.5) ? vec2(0.55, -0.55) : vec2(0.0, -0.6));
+  float spread = uConfettiCannonSpread;
+  vec3 col = vec3(0.0);
+  float fade = exp(-age * 1.6);
+  for (int k = 0; k < 128; k++) {
+    float fk = float(k);
+    if (fk >= pieces) break;
+    vec2 seed = vec2(fk, burstIdx);
+    float h1 = hash21(seed);
+    float h2 = hash21(seed + 3.7);
+    float h3 = hash21(seed + 11.1);
+    float ang = 1.5708 + (h1 - 0.5) * spread;    // upward fan
+    float spd = 0.9 + 0.8 * h2;
+    float tt = age * (0.8 + 0.4 * h3);
+    vec2 pos = origin + vec2(cos(ang), sin(ang)) * spd * tt;
+    pos.y -= 0.45 * tt * tt;                     // gravity
+    float rot = h1 * 6.28318 + tt * (4.0 * h2 - 2.0);
+    float cr = cos(rot), sr = sin(rot);
+    vec2 q = mat2(cr, -sr, sr, cr) * (p - pos);
+    float rect = step(abs(q.x), 0.012) * step(abs(q.y), 0.008);
+    col += mix(getPaletteColor(h3), vec3(1.0), 0.2) * rect * fade * (0.6 + uPeak * 0.6);
+  }
+  // muzzle glow at the active cannon
+  col += getPaletteColor(0.95) * exp(-length(p - origin) * 10.0) * fade * 0.6;
+  col *= uConfettiCannonIntensity;
+  return col * uConfettiCannonOpacity;
+}`,
+  mainCall: `  if (uConfettiCannonEnabled > 0.5) color += confettiCannon(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-pyro-finale',
+  uniforms: `uniform float uPyroFinaleEnabled;
+uniform float uPyroFinaleOpacity;
+uniform float uPyroFinaleRate;
+uniform float uPyroFinaleHeight;
+uniform float uPyroFinaleIntensity;`,
+  functions: `vec3 pyroFinale(vec2 uv, float t) {
+  // End-of-set gerb fountains: stateless spark particles arcing up from a row
+  // of nozzles, recycled by hashed life phases. Small bright points — safe.
+  vec2 p = uv - vec2(0.5, 0.0);
+  p.x *= uAspect;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 96; k++) {
+    float fk = float(k);
+    float h1 = hash21(vec2(fk, 1.0));
+    float h2 = hash21(vec2(fk, 2.0));
+    float h3 = hash21(vec2(fk, 3.0));
+    float nozzle = (mod(fk, 6.0) - 2.5) * 0.16;   // six nozzles across the stage
+    float life = fract(t * (1.2 + 0.8 * h3) * uPyroFinaleRate * 0.5 + h1);
+    float ang = 1.5708 + (h2 - 0.5) * 0.9;        // upward cone per nozzle
+    float spd = 0.7 + 0.5 * h2;
+    vec2 pos = vec2(nozzle, -0.02) + vec2(cos(ang), sin(ang)) * spd * life * uPyroFinaleHeight;
+    pos.y -= 0.5 * life * life;                   // gravity
+    float d = length(p - pos);
+    float spark = exp(-d * d * 2500.0) * (1.0 - life);
+    col += mix(getPaletteColor(0.9), vec3(1.0, 0.9, 0.6), 0.35) * spark;
+  }
+  // nozzle glow
+  col += getPaletteColor(0.95) * exp(-length(p - vec2(0.0, -0.05)) * 6.0) * 0.15;
+  col *= (0.7 + 0.6 * uRms) * uPyroFinaleIntensity;
+  return col * uPyroFinaleOpacity;
+}`,
+  mainCall: `  if (uPyroFinaleEnabled > 0.5) color += pyroFinale(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-countdown',
+  uniforms: `uniform float uCountdownEnabled;
+uniform float uCountdownOpacity;
+uniform float uCountdownRate;
+uniform float uCountdownSize;
+uniform float uCountdownIntensity;`,
+  functions: `float countdownSegMask(float d) {
+  // seven-segment bitmask: a,b,c,d,e,f,g = bits 0..6
+  return (d < 0.5) ? 126.0 : (d < 1.5) ? 6.0 : (d < 2.5) ? 91.0 : (d < 3.5) ? 79.0 :
+         (d < 4.5) ? 102.0 : (d < 5.5) ? 109.0 : (d < 6.5) ? 125.0 :
+         (d < 7.5) ? 7.0 : (d < 8.5) ? 127.0 : 111.0;
+}
+float countdownSegRect(vec2 q, float x0, float x1, float y0, float y1) {
+  return step(x0, q.x) * step(q.x, x1) * step(y0, q.y) * step(q.y, y1);
+}
+vec3 countdown(vec2 uv, float t) {
+  // Big seven-segment countdown (9..1, looping) — the drop cue. Brightness is
+  // constant; only the digit changes and a slow scale pulse, so no luma swing.
+  float digit = 9.0 - floor(mod(t * max(uCountdownRate, 0.05), 9.0));
+  float pulse = 1.0 + 0.03 * sin(t * 3.0); // scale breathing only
+  vec2 p = (uv - 0.5) * vec2(uAspect, 1.0) / (max(uCountdownSize, 0.1) * pulse);
+  float inBox = step(abs(p.x), 0.30) * step(abs(p.y), 0.52);
+  float m = countdownSegMask(digit);
+  float lit = 0.0;
+  float th = 0.09; // segment thickness
+  // bit S of the mask, inlined (GLSL has no nested function definitions)
+  float aSeg = mod(floor(m / 1.0), 2.0);
+  float bSeg = mod(floor(m / 2.0), 2.0);
+  float cSeg = mod(floor(m / 4.0), 2.0);
+  float dSeg = mod(floor(m / 8.0), 2.0);
+  float eSeg = mod(floor(m / 16.0), 2.0);
+  float fSeg = mod(floor(m / 32.0), 2.0);
+  float gSeg = mod(floor(m / 64.0), 2.0);
+  lit += aSeg * countdownSegRect(p, -0.18, 0.18, 0.50 - th, 0.50);            // a top
+  lit += bSeg * countdownSegRect(p, 0.18 - th, 0.18, 0.05, 0.50 - th + 0.04); // b top-right
+  lit += cSeg * countdownSegRect(p, 0.18 - th, 0.18, -0.50 + th - 0.04, -0.05); // c bottom-right
+  lit += dSeg * countdownSegRect(p, -0.18, 0.18, -0.50, -0.50 + th);          // d bottom
+  lit += eSeg * countdownSegRect(p, -0.18, -0.18 + th, -0.50 + th - 0.04, -0.05); // e bottom-left
+  lit += fSeg * countdownSegRect(p, -0.18, -0.18 + th, 0.05, 0.50 - th + 0.04); // f top-left
+  lit += gSeg * countdownSegRect(p, -0.18, 0.18, -th * 0.5, th * 0.5);        // g middle
+  lit *= inBox;
+  vec3 col = mix(getPaletteColor(0.9), vec3(1.0), 0.5) * lit * 0.9;
+  // soft glow around lit segments
+  col += getPaletteColor(0.8) * lit * exp(-length(p) * 2.0) * 0.3;
+  // faint progress ring around the countdown
+  float r = length(p);
+  float ring = exp(-pow((r - 0.85) / 0.012, 2.0));
+  col += getPaletteColor(0.4) * ring * 0.3;
+  col *= uCountdownIntensity;
+  return col * uCountdownOpacity;
+}`,
+  mainCall: `  if (uCountdownEnabled > 0.5) color += countdown(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-co2-jet',
+  uniforms: `uniform float uCo2JetEnabled;
+uniform float uCo2JetOpacity;
+uniform float uCo2JetJets;
+uniform float uCo2JetWind;
+uniform float uCo2JetIntensity;`,
+  functions: `vec3 co2Jet(vec2 uv, float t) {
+  // CO2 jets: wide fog plumes billowing up from stage-front nozzles. Large
+  // area, so flash-safety rides on slow gates + audio-as-trim only (never
+  // raw RMS density modulation).
+  float jets = clamp(uCo2JetJets, 1.0, 6.0);
+  float wind = uCo2JetWind;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= jets) break;
+    float jx = (fk / max(jets - 1.0, 1.0) - 0.5) * 1.1;
+    // plume widens and drifts with height
+    float widen = 0.10 + uv.y * 0.35;
+    float drift = wind * uv.y * 0.25 + sin(t * 0.4 + fk) * 0.05 * uv.y;
+    float inPlume = (1.0 - smoothstep(widen, widen * 1.8, abs(uv.x - 0.5 - jx - drift)));
+    inPlume *= (1.0 - smoothstep(0.9, 1.05, uv.y)) * step(0.02, uv.y);
+    // billowing smoke texture scrolling upward
+    float smoke = fbm(vec2(uv.x * 3.0 + fk * 7.0 - t * 0.1, uv.y * 2.5 - t * 0.7));
+    smoke = smoothstep(0.25, 0.85, smoke);
+    // slow jet gate (breathing on/off), audio trims density <=15%
+    float gate = 0.55 + 0.45 * sin(t * 0.45 + fk * 1.9);
+    gate = smoothstep(0.25, 0.75, gate);
+    float aud = smoothstep(0.15, 0.85, uRms);
+    col += mix(getPaletteColor(0.85), vec3(1.0), 0.7) * inPlume * smoke * gate * (1.0 - 0.15 * aud);
+  }
+  col *= uCo2JetIntensity * 0.75;
+  return col * uCo2JetOpacity;
+}`,
+  mainCall: `  if (uCo2JetEnabled > 0.5) color += co2Jet(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-hands-up',
+  uniforms: `uniform float uHandsUpEnabled;
+uniform float uHandsUpOpacity;
+uniform float uHandsUpDensity;
+uniform float uHandsUpSway;
+uniform float uHandsUpIntensity;`,
+  functions: `vec3 handsUp(vec2 uv, float t) {
+  // Crowd silhouettes with raised hands against a stage backlight — the
+  // singalong/anthem shot. Figures are subtracted from a warm backlight.
+  float density = clamp(uHandsUpDensity, 8.0, 48.0);
+  vec2 p = (uv - vec2(0.5, 0.28)) * vec2(uAspect, 1.0);
+  // warm backlight pool behind the crowd, constant brightness
+  float back = exp(-length(p * vec2(0.8, 1.6)) * 2.2);
+  vec3 col = mix(getPaletteColor(0.9), getPaletteColor(0.65), uv.y) * back * (0.55 + 0.2 * sin(t * 0.3));
+  // figures: per-column hash silhouette (head + torso + raised arms)
+  float col1 = floor((p.x + 0.75) * density * 0.75);
+  float h = hash21(vec2(col1, 5.0));
+  float h2 = hash21(vec2(col1, 9.0));
+  float fx = fract((p.x + 0.75) * density * 0.75) - 0.5;
+  float baseY = -0.34 - h * 0.06;
+  float sway = uHandsUpSway * 0.02 * sin(t * (0.8 + h2) + col1);
+  vec2 f = vec2(fx + sway, p.y - baseY);
+  // head + torso
+  float figure = (1.0 - smoothstep(0.05, 0.06, length((f - vec2(0.0, 0.34)) / vec2(0.8, 1.0)) * 0.9));
+  figure = max(figure, step(abs(f.x), 0.085) * step(f.y, 0.28) * step(-0.1, f.y));
+  // raised arms: one or two thin lines up with hand blobs
+  float armSide = (h2 < 0.5) ? -1.0 : 1.0;
+  float armX = f.x - armSide * 0.07;
+  float arm = step(abs(armX - armSide * 0.10 * f.y), 0.012) * step(0.25, f.y) * step(f.y, 0.75 + h * 0.2);
+  arm = max(arm, (1.0 - smoothstep(0.018, 0.024, length(vec2(armX - armSide * 0.16, f.y - 0.78 + h * 0.1)))));
+  if (h > 0.35) { // some fans raise both arms
+    float arm2 = step(abs(f.x + armSide * (0.07 + 0.10 * f.y)), 0.012) * step(0.25, f.y) * step(f.y, 0.7 + h2 * 0.25);
+    arm = max(arm, arm2);
+  }
+  figure = clamp(figure + arm, 0.0, 1.0);
+  figure *= step(p.y, baseY + 0.62) * smoothstep(-0.42, -0.34, uv.y - 0.28 + 0.06);
+  // subtract the crowd from the backlight
+  col *= 1.0 - figure * 0.92;
+  // rim light on the figures from the backlight
+  col += getPaletteColor(0.95) * figure * back * 0.12;
+  col *= uHandsUpIntensity;
+  return col * uHandsUpOpacity;
+}`,
+  mainCall: `  if (uHandsUpEnabled > 0.5) color += handsUp(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-crowd-wave',
+  uniforms: `uniform float uCrowdWaveEnabled;
+uniform float uCrowdWaveOpacity;
+uniform float uCrowdWaveRows;
+uniform float uCrowdWaveSpeed;
+uniform float uCrowdWaveIntensity;`,
+  functions: `vec3 crowdWave(vec2 uv, float t) {
+  // Stadium wave: rows of heads bobbing in a traveling surge, hands flying up
+  // as the wave crest passes. Small elements, slow travel — flash-safe.
+  float rows = clamp(uCrowdWaveRows, 2.0, 8.0);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 8; k++) {
+    float fk = float(k);
+    if (fk >= rows) break;
+    float rowY = 0.16 + fk * 0.1;                      // rows recede upward
+    float scale = 1.0 - fk * 0.08;
+    float n = floor(uv.x * 46.0 * scale);
+    float h = hash21(vec2(n, fk * 3.0));
+    // the wave: a traveling crest across x; hands rise with the crest
+    float crest = sin(uv.x * 3.5 - t * uCrowdWaveSpeed * 2.0 - fk * 0.6);
+    float lift = smoothstep(0.0, 1.0, crest) * (0.06 + 0.05 * h);
+    float headY = rowY - lift;
+    // head blob
+    float d = length((uv - vec2((n + 0.5) / (46.0 * scale), headY)) / vec2(0.008, 0.011));
+    float head = (1.0 - smoothstep(0.8, 1.3, d));
+    // raised hand above the head when the crest is high
+    float hand = (1.0 - smoothstep(0.006, 0.011, length(uv - vec2((n + 0.5) / (46.0 * scale), headY + 0.045 + lift * 1.4))));
+    hand *= smoothstep(0.2, 0.9, crest);
+    float depth = 0.35 + 0.65 * (1.0 - fk / rows);
+    col += mix(getPaletteColor(0.15), getPaletteColor(0.75), 0.35 + 0.3 * h) * (head * 0.5 + hand * 0.9) * depth;
+  }
+  col *= uCrowdWaveIntensity;
+  return col * uCrowdWaveOpacity;
+}`,
+  mainCall: `  if (uCrowdWaveEnabled > 0.5) color += crowdWave(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-singalong',
+  uniforms: `uniform float uSingalongEnabled;
+uniform float uSingalongOpacity;
+uniform float uSingalongBars;
+uniform float uSingalongRate;
+uniform float uSingalongIntensity;`,
+  functions: `vec3 singalong(vec2 uv, float t) {
+  // Karaoke lyric moment: giant word-blocks lighting in sequence with a
+  // sweeping highlight bar, like a crowd singalong line. Brightness steps
+  // are few per cycle (one block at a time) — flash-safe by construction.
+  float bars = clamp(uSingalongBars, 2.0, 6.0);
+  float rate = max(uSingalongRate, 0.05);
+  float seq = mod(t * rate, bars);          // which block is active
+  float activeIdx = floor(seq);
+  float progress = fract(seq);             // sweep through the active block
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= bars) break;
+    // block layout: a row of rounded slabs across the middle
+    float w = 0.9 / bars;
+    float bx = (fk + 0.5) * w - 0.45 + 0.05;
+    vec2 q = vec2((uv.x - 0.5) * uAspect - bx, uv.y - 0.5);
+    float inBar = step(abs(q.x), w * 0.38) * step(abs(q.y), 0.075);
+    float isActive = (fk == activeIdx) ? 1.0 : 0.0;
+    float lit = 0.18 + 0.72 * isActive * smoothstep(0.0, 0.25, progress);
+    // sweeping highlight across the active block (the sung part)
+    float sweep = smoothstep(q.x + w * 0.4, q.x + w * 0.4 - w * 0.8, (progress * 2.0 - 0.5) * 0.9 * w * 0.4);
+    lit += isActive * 0.3 * sweep;
+    col += mix(getPaletteColor(0.2), getPaletteColor(0.85), lit) * inBar;
+  }
+  // underline progress bar under the row
+  float uy = uv.y - 0.36;
+  float line = step(abs(uy), 0.006) * step(abs((uv.x - 0.5) * uAspect), 0.45);
+  float fill = step((uv.x - 0.5) * uAspect + 0.45, 0.9 * ((activeIdx + progress) / bars));
+  col += getPaletteColor(0.95) * line * fill * 0.8;
+  col *= uSingalongIntensity;
+  return col * uSingalongOpacity;
+}`,
+  mainCall: `  if (uSingalongEnabled > 0.5) color += singalong(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-flame-wall',
+  uniforms: `uniform float uFlameWallEnabled;
+uniform float uFlameWallOpacity;
+uniform float uFlameWallHeight;
+uniform float uFlameWallTurbulence;
+uniform float uFlameWallIntensity;`,
+  functions: `vec3 flameWall(vec2 uv, float t) {
+  // Wall of fire along the bottom: fbm flame tongues with a steady body heat
+  // gradient. Flash safety: the fire reads through SHAPE (tongue silhouettes)
+  // and color; fast flicker detail is capped at ~8% luma so red-flash and
+  // luma-swing thresholds can't trip.
+  float h = uFlameWallHeight;
+  float turb = uFlameWallTurbulence;
+  float n1 = fbm(vec2(uv.x * 4.0, t * 1.2 * turb));
+  float n2 = fbm(vec2(uv.x * 9.0 + 3.0, t * 2.0 * turb));
+  float top = h * (0.55 + 0.45 * n1) + 0.08 * n2 * h;
+  float inFire = (1.0 - smoothstep(top - 0.06, top, uv.y));
+  // hotter at the base, cooler at the tongue tips
+  float heat = clamp(1.0 - uv.y / max(top, 0.001), 0.0, 1.0);
+  heat = pow(heat, 0.6);
+  // small fast flicker detail (<=8% luma swing)
+  float flick = 0.92 + 0.08 * fbm(vec2(uv.x * 12.0, uv.y * 6.0 - t * 3.0 * turb));
+  vec3 col = mix(getPaletteColor(0.05), getPaletteColor(0.55), heat);
+  col = mix(col, vec3(1.0, 0.95, 0.75), heat * heat * 0.35); // white-hot base
+  col *= inFire * flick * (0.9 + 0.1 * smoothstep(0.2, 0.9, uRms));
+  // glow rising off the wall
+  col += getPaletteColor(0.7) * exp(-max(uv.y - top, 0.0) * 8.0) * 0.25;
+  col *= uFlameWallIntensity;
+  return col * uFlameWallOpacity;
+}`,
+  mainCall: `  if (uFlameWallEnabled > 0.5) color += flameWall(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-ember-storm',
+  uniforms: `uniform float uEmberStormEnabled;
+uniform float uEmberStormOpacity;
+uniform float uEmberStormDensity;
+uniform float uEmberStormSpeed;
+uniform float uEmberStormIntensity;`,
+  functions: `vec3 emberStorm(vec2 uv, float t) {
+  // Swirling rising embers: stateless particles on hashed life phases with
+  // turbulent curl. Small bright points — flash-safe by element size.
+  float n = clamp(uEmberStormDensity, 16.0, 128.0);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 128; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float h1 = hash21(vec2(fk, 1.0));
+    float h2 = hash21(vec2(fk, 2.0));
+    float h3 = hash21(vec2(fk, 3.0));
+    float life = fract(t * (0.15 + 0.25 * h2) * uEmberStormSpeed + h1);
+    float x = h1 * 2.0 - 1.0 + sin(life * 6.28318 + h2 * 6.28318) * 0.12 * h3;
+    float y = life * 1.3 - 0.15;
+    vec2 d = (uv - vec2(0.5 + x * 0.5, y)) * vec2(uAspect, 1.0);
+    float sz = 0.004 + 0.005 * h3;
+    float spark = exp(-dot(d, d) / (sz * sz)) * (1.0 - life);
+    float twinkle = 0.65 + 0.35 * sin(life * 40.0 + fk);
+    col += mix(getPaletteColor(0.9), vec3(1.0, 0.8, 0.5), h3) * spark * twinkle;
+  }
+  col *= uEmberStormIntensity;
+  return col * uEmberStormOpacity;
+}`,
+  mainCall: `  if (uEmberStormEnabled > 0.5) color += emberStorm(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-fire-rain',
+  uniforms: `uniform float uFireRainEnabled;
+uniform float uFireRainOpacity;
+uniform float uFireRainDensity;
+uniform float uFireRainSpeed;
+uniform float uFireRainIntensity;`,
+  functions: `vec3 fireRain(vec2 uv, float t) {
+  // Burning rain: falling ember heads with fiery tails streaking above.
+  float n = clamp(uFireRainDensity, 16.0, 128.0);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 128; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float h1 = hash21(vec2(fk, 5.0));
+    float h2 = hash21(vec2(fk, 7.0));
+    float h3 = hash21(vec2(fk, 11.0));
+    float x = (floor(h1 * 28.0) + 0.5) / 28.0 + sin(t * 0.5 + h3 * 6.0) * 0.006;
+    float fall = fract(h2 + t * uFireRainSpeed * (0.6 + 0.6 * h3));
+    float posy = 1.1 - fall * 1.3;
+    vec2 d = (uv - vec2(x, posy)) * vec2(uAspect, 1.0);
+    float head = 0.75 * exp(-dot(d, d) / (0.0022 + 0.0012 * h3)); // v3: still 4/s at v2 — dimmer, bigger, slower flux
+    // tail streaks above the falling head
+    float tail = exp(-max(d.y, 0.0) * 30.0) * exp(-d.x * d.x * 4000.0) * 0.35;
+    col += mix(getPaletteColor(0.85), vec3(1.0, 0.85, 0.55), h3) * (head + tail);
+  }
+  col *= uFireRainIntensity;
+  return col * uFireRainOpacity;
+}`,
+  mainCall: `  if (uFireRainEnabled > 0.5) color += fireRain(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-ash-fall',
+  uniforms: `uniform float uAshFallEnabled;
+uniform float uAshFallOpacity;
+uniform float uAshFallDensity;
+uniform float uAshFallWind;
+uniform float uAshFallIntensity;`,
+  functions: `vec3 ashFall(vec2 uv, float t) {
+  // Slow ash/snow fall for ballads: drifting grey flakes, wind sway, dim and
+  // low-contrast by design.
+  float n = clamp(uAshFallDensity, 16.0, 128.0);
+  float wind = uAshFallWind;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 128; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float h1 = hash21(vec2(fk, 3.0));
+    float h2 = hash21(vec2(fk, 6.0));
+    float h3 = hash21(vec2(fk, 9.0));
+    float fall = fract(h2 + t * (0.05 + 0.06 * h3));
+    float x = h1 + sin(t * (0.3 + 0.4 * h3) + h1 * 6.0) * 0.04 + wind * fall * 0.3;
+    float y = 1.05 - fall * 1.2;
+    vec2 d = (uv - vec2(x, y)) * vec2(uAspect, 1.0);
+    float sz = 0.003 + 0.004 * h3;
+    float flake = exp(-dot(d, d) / (sz * sz)) * (0.35 + 0.4 * h3);
+    col += mix(getPaletteColor(0.35), vec3(0.85), 0.5) * flake;
+  }
+  col *= uAshFallIntensity;
+  return col * uAshFallOpacity;
+}`,
+  mainCall: `  if (uAshFallEnabled > 0.5) color += ashFall(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-fog-bank',
+  uniforms: `uniform float uFogBankEnabled;
+uniform float uFogBankOpacity;
+uniform float uFogBankLayers;
+uniform float uFogBankSpeed;
+uniform float uFogBankDensity;`,
+  functions: `vec3 fogBank(vec2 uv, float t) {
+  // Rolling fog layers at parallax depths, banks sitting lower for near
+  // layers. Large area but slow-moving — flash-safe by change rate.
+  float layers = clamp(uFogBankLayers, 2.0, 6.0);
+  float speed = uFogBankSpeed;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= layers) break;
+    float depth = 1.0 - fk / layers;
+    vec2 q = vec2(uv.x * (2.0 + fk) + fk * 13.0 + t * speed * (0.3 + 0.2 * fk),
+                  uv.y * (2.0 - fk * 0.2));
+    float f = fbm(q);
+    float band = (1.0 - smoothstep(0.1, 0.75 - fk * 0.09, uv.y));
+    float a = smoothstep(0.35, 0.75, f) * band * uFogBankDensity * (0.25 + 0.2 * depth);
+    col += mix(getPaletteColor(0.45), getPaletteColor(0.7), f) * a;
+  }
+  col *= 0.5 * (0.9 + 0.1 * smoothstep(0.15, 0.85, uRms));
+  return col * uFogBankOpacity;
+}`,
+  mainCall: `  if (uFogBankEnabled > 0.5) color += fogBank(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-smoke-beams',
+  uniforms: `uniform float uSmokeBeamsEnabled;
+uniform float uSmokeBeamsOpacity;
+uniform float uSmokeBeamsBeams;
+uniform float uSmokeBeamsHaze;
+uniform float uSmokeBeamsIntensity;`,
+  functions: `vec3 smokeBeams(vec2 uv, float t) {
+  // Volumetric light shafts falling through haze: beams fanning from above,
+  // an fbm haze field breaking them up. Audio trims amplitude only.
+  float beams = clamp(uSmokeBeamsBeams, 2.0, 12.0);
+  float haze = 0.6 + 0.4 * fbm(vec2(uv.x * 2.0, uv.y * 2.5 - t * 0.15));
+  haze *= uSmokeBeamsHaze;
+  vec2 p = (uv - vec2(0.5, 1.6)) * vec2(uAspect, 1.0);
+  float r = length(p);
+  float a = atan(p.x, -p.y); // 0 = straight down from the pivot
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 12; k++) {
+    float fk = float(k);
+    if (fk >= beams) break;
+    float offset = (fk / max(beams - 1.0, 1.0) - 0.5) * 1.1;
+    float w = 0.03 + 0.02 * sin(fk * 2.3);
+    float drift = 0.045 * sin(t * 0.35 + fk * 1.2); // slow sway
+    float shaft = exp(-pow((a - offset - drift), 2.0) / (w * w)) * 0.7;
+    col += getPaletteColor(fract(0.1 + fk / beams * 0.8)) * shaft;
+    col += vec3(shaft * 0.25);
+  }
+  float aud = smoothstep(0.15, 0.85, uRms);
+  col *= haze * exp(-r * 0.4) * (1.0 - 0.15 * aud) * uSmokeBeamsIntensity;
+  return col * uSmokeBeamsOpacity;
+}`,
+  mainCall: `  if (uSmokeBeamsEnabled > 0.5) color += smokeBeams(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-rain-storm',
+  uniforms: `uniform float uRainStormEnabled;
+uniform float uRainStormOpacity;
+uniform float uRainStormDensity;
+uniform float uRainStormWind;
+uniform float uRainStormLightning;
+uniform float uRainStormIntensity;`,
+  functions: `vec3 rainStorm(vec2 uv, float t) {
+  // Heavy rain with an occasional horizon lightning glow. Strike rate is
+  // hard-capped by the cycle (default one pulse per ~1.25s, window 12%) and
+  // the glow brightens only the upper sky band — flash-safe by rate/area.
+  float n = clamp(uRainStormDensity, 16.0, 128.0);
+  float wind = uRainStormWind;
+  vec3 col = vec3(0.0);
+  // rain: slanted streak lanes
+  for (int k = 0; k < 128; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float h1 = hash21(vec2(fk, 2.0));
+    float h2 = hash21(vec2(fk, 4.0));
+    float fall = fract(h2 + t * (1.2 + 0.8 * h1));
+    float x = h1 + wind * 0.15 * (fall - 0.5);
+    float y = 1.05 - fall * 1.3;
+    vec2 d = uv - vec2(x, y);
+    float streak = exp(-d.x * d.x * 22000.0) * exp(-abs(d.y - 0.02) * 28.0);
+    col += mix(getPaletteColor(0.6), vec3(1.0), 0.35) * streak * 0.35;
+  }
+  // lightning: low-rate glow pulse in the sky band
+  float strikeRate = 0.8; // pulses per second, fixed low
+  float sw = fract(t * strikeRate);
+  float pulse = smoothstep(0.0, 0.05, sw) * exp(-sw * 18.0);
+  float sky = (1.0 - smoothstep(0.25, 0.75, uv.y)); // upper band
+  col += getPaletteColor(0.8) * pulse * sky * uRainStormLightning * 0.35;
+  col *= uRainStormIntensity;
+  return col * uRainStormOpacity;
+}`,
+  mainCall: `  if (uRainStormEnabled > 0.5) color += rainStorm(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-truss-lights',
+  uniforms: `uniform float uTrussLightsEnabled;
+uniform float uTrussLightsOpacity;
+uniform float uTrussLightsTrusses;
+uniform float uTrussLightsFixtures;
+uniform float uTrussLightsIntensity;`,
+  functions: `vec3 trussLights(vec2 uv, float t) {
+  // Stage rigging: truss bars with an X-brace lattice along the top, fixtures
+  // hanging from them, thin light cones falling into haze. Audio trims.
+  float trusses = clamp(uTrussLightsTrusses, 1.0, 3.0);
+  float fixtures = clamp(uTrussLightsFixtures, 4.0, 16.0);
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    if (fk >= trusses) break;
+    float trussY = 0.94 - fk * 0.06;
+    // truss bar + diagonal bracing
+    float bar = (1.0 - smoothstep(0.006, 0.012, abs(uv.y - trussY)));
+    float brace = (1.0 - smoothstep(0.004, 0.008, abs(fract(uv.x * 14.0) - 0.5) - abs(uv.y - trussY) * 0.35));
+    brace *= step(abs(uv.y - trussY), 0.03);
+    col += mix(getPaletteColor(0.3), vec3(0.5), 0.4) * (bar * 0.35 + brace * 0.18);
+    // fixtures and their downward cones
+    for (int j = 0; j < 16; j++) {
+      float fj = float(j);
+      if (fj >= fixtures) break;
+      float hx = (fj + 0.5) / fixtures;
+      float x = (uv.x - hx) * uAspect;
+      float dy = trussY - uv.y;
+      // cone widens with depth
+      float cone = (dy > 0.0) ? exp(-pow(x / (0.015 + dy * 0.06), 2.0)) * exp(-dy * 1.2) : 0.0;
+      float lens = exp(-(pow(x / 0.006, 2.0) + pow((uv.y - (trussY + 0.012)) / 0.006, 2.0)));
+      float band = uSpectrum[int(mod(fj * 4.0 + fk * 21.0, 64.0))] * 1.4;
+      vec3 beamCol = getPaletteColor(fract(hx * 0.9 + t * 0.01 + fk * 0.3));
+      col += beamCol * cone * (0.25 + 0.5 * band);
+      col += vec3(lens * (0.4 + band * 0.4));
+    }
+  }
+  float aud = smoothstep(0.15, 0.85, uRms);
+  col *= (1.0 - 0.12 * aud) * uTrussLightsIntensity;
+  return col * uTrussLightsOpacity;
+}`,
+  mainCall: `  if (uTrussLightsEnabled > 0.5) color += trussLights(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-amp-stack',
+  uniforms: `uniform float uAmpStackEnabled;
+uniform float uAmpStackOpacity;
+uniform float uAmpStackStacks;
+uniform float uAmpStackGlow;
+uniform float uAmpStackIntensity;`,
+  functions: `vec3 ampStack(vec2 uv, float t) {
+  // Amplifier wall silhouette: stacked cabinets with grille lines, backlit,
+  // glowing power dots — the rock backline.
+  float stacks = clamp(uAmpStackStacks, 2.0, 8.0);
+  vec2 p = (uv - vec2(0.5, 0.3)) * vec2(uAspect, 1.0);
+  // backlight pool behind the stacks, constant brightness
+  float back = exp(-length(p * vec2(0.9, 1.4)) * 2.6);
+  vec3 col = mix(getPaletteColor(0.85), getPaletteColor(0.55), uv.y) * back * 0.55;
+  // cabinet wall: grid of stacked heads
+  float cellW = 1.5 / stacks;
+  float col1 = floor((p.x + 0.75) / cellW);
+  float rows = floor((0.34 - p.y) / 0.14);
+  vec2 cell = vec2(fract((p.x + 0.75) / cellW), fract((0.34 - p.y) / 0.14));
+  float inCab = step(0.06, cell.x) * step(cell.x, 0.94) * step(0.1, cell.y) * step(cell.y, 0.92);
+  inCab *= step(-0.36, p.y) * step(p.y, 0.34);
+  // grille texture
+  float grille = 0.85 + 0.15 * sin(cell.y * 90.0);
+  vec3 cabCol = mix(vec3(0.03, 0.03, 0.04), getPaletteColor(0.15), 0.3) * grille;
+  // power dots on each cabinet
+  float dot = exp(-pow(length((cell - vec2(0.85, 0.2)) / vec2(0.03, 0.025)), 2.0));
+  float glow = dot * (0.6 + 0.4 * sin(t * 2.0 + col1 * 2.0 + rows));
+  vec3 stack = mix(cabCol, mix(getPaletteColor(0.9), vec3(1.0), 0.4), glow * uAmpStackGlow);
+  col = mix(col, stack, inCab);
+  // rim light on the stack edges from the backlight
+  col += getPaletteColor(0.95) * inCab * back * 0.1;
+  col *= uAmpStackIntensity;
+  return col * uAmpStackOpacity;
+}`,
+  mainCall: `  if (uAmpStackEnabled > 0.5) color += ampStack(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-color-wash',
+  uniforms: `uniform float uColorWashEnabled;
+uniform float uColorWashOpacity;
+uniform float uColorWashHue;
+uniform float uColorWashBreathe;
+uniform float uColorWashIntensity;`,
+  functions: `vec3 colorWash(vec2 uv, float t) {
+  // Single-hue lighting wash: full-frame gradient in one palette hue with a
+  // slow breathing cycle — the rock show's saturated color-look. Large area,
+  // so breathing is slow (period >= 5s) and audio trims <=10%.
+  float breathe = 0.35 + 0.25 * sin(t * uColorWashBreathe);
+  vec3 hueCol = getPaletteColor(uColorWashHue);
+  // radial gradient: bright center-bottom pool, darker edges
+  vec2 p = (uv - vec2(0.5, 0.42)) * vec2(uAspect, 1.0);
+  float pool = exp(-dot(p, p) * 2.2);
+  float aud = smoothstep(0.15, 0.85, uRms);
+  vec3 col = hueCol * mix(0.18, breathe, pool);
+  // faint cloud texture so the wash isn't flat
+  col *= 0.85 + 0.15 * fbm(uv * 2.5 + vec2(t * 0.02, 0.0));
+  col *= (1.0 - 0.1 * aud) * uColorWashIntensity;
+  return col * uColorWashOpacity;
+}`,
+  mainCall: `  if (uColorWashEnabled > 0.5) color += colorWash(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-burning-skull',
+  uniforms: `uniform float uBurningSkullEnabled;
+uniform float uBurningSkullOpacity;
+uniform float uBurningSkullScale;
+uniform float uBurningSkullFire;
+uniform float uBurningSkullIntensity;`,
+  functions: `vec3 burningSkull(vec2 uv, float t) {
+  // Metal staple: a skull silhouette engulfed in flame — cranium + jaw with
+  // hollow sockets, fbm fire licking around it, ember glow in the eyes.
+  vec2 p = (uv - vec2(0.5, 0.52)) * vec2(uAspect, 1.0) / max(uBurningSkullScale, 0.15);
+  // skull body: cranium ellipse + jaw box
+  float cranium = (1.0 - smoothstep(0.30, 0.33, length(p * vec2(1.0, 1.12))));
+  float jaw = step(abs(p.x), 0.21) * step(-0.40, p.y) * step(p.y, -0.16);
+  float skull = max(cranium, jaw);
+  // hollow eye sockets
+  float eyeL = (1.0 - smoothstep(0.055, 0.07, length(p - vec2(-0.12, 0.05))));
+  float eyeR = (1.0 - smoothstep(0.055, 0.07, length(p - vec2(0.12, 0.05))));
+  // nasal cavity + teeth gaps
+  float nose = (1.0 - smoothstep(0.03, 0.045, length((p - vec2(0.0, -0.07)) * vec2(1.0, 1.5))));
+  float teeth = step(abs(p.x), 0.19) * step(-0.24, p.y) * step(p.y, -0.16)
+    * step(abs(mod(p.x * 30.0, 1.0) - 0.5), 0.35) * 0.6;
+  float hollow = clamp(eyeL + eyeR + nose + teeth, 0.0, 1.0);
+  skull = clamp(skull * (1.0 - hollow), 0.0, 1.0);
+  // bone shading: top-lit
+  vec3 bone = mix(getPaletteColor(0.72), vec3(0.95), clamp(0.4 - p.y, 0.0, 0.6));
+  vec3 col = bone * skull;
+  // ember glow in the sockets
+  float ember = smoothstep(0.6, 1.0, 0.5 + 0.5 * sin(t * 3.0)) * hollow;
+  col += mix(getPaletteColor(0.9), vec3(1.0, 0.6, 0.2), 0.5) * ember * (eyeL + eyeR) * 0.8;
+  // fire licking around the silhouette (flame-wall style, capped flicker)
+  float top = -0.33 + 0.10 * fbm(vec2(p.x * 5.0, t * 1.5)) - 0.06 * p.x * p.x * 4.0;
+  float inFire = (1.0 - smoothstep(top, top + 0.08, p.y));
+  inFire *= 1.0 - skull; // fire surrounds, skull blocks it
+  float heat = clamp((p.y - top) * 3.0, 0.0, 1.0);
+  float flick = 0.92 + 0.08 * fbm(vec2(p.x * 14.0, p.y * 8.0 - t * 3.5));
+  col += mix(vec3(1.0, 0.9, 0.6), getPaletteColor(0.1), heat) * inFire * flick * uBurningSkullFire * 0.8;
+  col *= uBurningSkullIntensity;
+  return col * uBurningSkullOpacity;
+}`,
+  mainCall: `  if (uBurningSkullEnabled > 0.5) color += burningSkull(effectUv, uTime);
+`
+},
+
+  {
+  id: 'gen-lightning-storm',
+  uniforms: `uniform float uLightningStormEnabled;
+uniform float uLightningStormOpacity;
+uniform float uLightningStormRate;
+uniform float uLightningStormBolts;
+uniform float uLightningStormIntensity;`,
+  functions: `vec3 lightningStorm(vec2 uv, float t) {
+  // Cloud-to-cloud barrage: fbm storm band on the horizon, forked bolts on
+  // hashed strike paths, a low-rate sky glow. Strike rate is hard-clamped
+  // <= 1.5/sec (below the 3/sec general-flash threshold by a wide margin)
+  // and bolts are thin lines — flash-safe by rate/area.
+  float rate = clamp(uLightningStormRate, 0.1, 1.5); // never above 1.5/s
+  float bolts = clamp(uLightningStormBolts, 1.0, 6.0);
+  float sw = fract(t * rate);
+  float pulse = smoothstep(0.0, 0.04, sw) * exp(-sw * 14.0);
+  float strikeId = floor(t * rate);
+  vec3 col = vec3(0.0);
+  // horizon storm band
+  float band = (1.0 - smoothstep(0.35, 0.85, uv.y));
+  float clouds = fbm(vec2(uv.x * 2.5 + strikeId * 0.37, uv.y * 4.0));
+  col += mix(getPaletteColor(0.25), getPaletteColor(0.5), clouds) * band * (0.12 + 0.28 * pulse);
+  // bolts: hashed zigzag paths down from the band
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    if (fk >= bolts) break;
+    float h1 = hash21(vec2(strikeId, fk));
+    float x0 = h1 * 1.4 - 0.7;
+    // zigzag displacement along the fall
+    float wob = (fbm(vec2(uv.y * 6.0, h1 * 40.0 + strikeId)) - 0.5) * 0.12 * (0.5 + 0.5 * fk / bolts);
+    float d = abs((uv.x - 0.5) * uAspect - x0 - wob);
+    float path = step(uv.y, 0.72) * step(0.12, uv.y);
+    float bolt = exp(-d * d * 9000.0) * path * pulse;
+    // fork: secondary branch for some strikes
+    float fork = exp(-pow(((uv.x - 0.5) * uAspect - x0 - wob * 2.0 - 0.05), 2.0) * 9000.0)
+      * path * step(uv.y, 0.45) * pulse * step(0.6, hash21(vec2(strikeId, fk + 7.0)));
+    col += vec3(1.0) * (bolt + fork) * 0.9;
+    col += getPaletteColor(0.8) * exp(-d * d * 300.0) * path * pulse * 0.25;
+  }
+  col *= uLightningStormIntensity;
+  return col * uLightningStormOpacity;
+}`,
+  mainCall: `  if (uLightningStormEnabled > 0.5) color += lightningStorm(effectUv, uTime);
+`
+},
 ];
 
 /** Returns the block for a given generator ID, or null if not found */

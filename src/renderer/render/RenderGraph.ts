@@ -154,6 +154,41 @@ const getLayerRole = (layer?: { role?: LayerRole; id?: string }): LayerRole => {
   if (layer?.id === 'layer-oscillo') return 'support';
   // EDM Generators
   if (layer?.id === 'gen-laser-beam') return 'support'; // High visibility, audio reactive
+  if (layer?.id === 'gen-laser-fan') return 'support'; // Festival laser fan, high visibility
+  if (layer?.id === 'gen-beam-array') return 'support'; // Moving-head beam wall
+  if (layer?.id === 'gen-mirrorball') return 'core'; // Centerpiece disco ball
+  if (layer?.id === 'gen-searchlight') return 'atmosphere'; // Soft venue sky beams
+  if (layer?.id === 'gen-gobo-projector') return 'support'; // Patterned projection cone
+  if (layer?.id === 'gen-scanner-sweep') return 'support'; // Edge fixture sweeps
+  if (layer?.id === 'gen-led-chase') return 'core'; // Full-frame LED wall content
+  if (layer?.id === 'gen-led-strip') return 'core'; // Full-frame strip content
+  if (layer?.id === 'gen-led-matrix') return 'core'; // Full-frame matrix content
+  if (layer?.id === 'gen-spotlight-circle') return 'atmosphere'; // Dark-stage follow spot
+  if (layer?.id === 'gen-blinder-wash') return 'atmosphere'; // Flash-capped swell wash
+  if (layer?.id === 'gen-strobe-curtain') return 'support'; // Flash-capped curtain hits
+  if (layer?.id === 'gen-laser-tunnel') return 'core'; // Full-frame receding laser rings
+  if (layer?.id === 'gen-drop-shockwave') return 'core'; // Drop-moment impact
+  if (layer?.id === 'gen-beat-ring') return 'support'; // Kick pulse rings
+  if (layer?.id === 'gen-riser') return 'core'; // Build-moment visual
+  if (layer?.id === 'gen-confetti-cannon') return 'support'; // Celebration bursts
+  if (layer?.id === 'gen-pyro-finale') return 'support'; // Finale fountains
+  if (layer?.id === 'gen-countdown') return 'core'; // Drop cue digit
+  if (layer?.id === 'gen-co2-jet') return 'atmosphere'; // Fog plumes
+  if (layer?.id === 'gen-hands-up') return 'core'; // Crowd anthem shot
+  if (layer?.id === 'gen-crowd-wave') return 'support'; // Stadium wave
+  if (layer?.id === 'gen-singalong') return 'core'; // Lyric moment
+  if (layer?.id === 'gen-flame-wall') return 'atmosphere'; // Fire backdrop
+  if (layer?.id === 'gen-ember-storm') return 'support'; // Swirling embers
+  if (layer?.id === 'gen-fire-rain') return 'atmosphere'; // Falling fire
+  if (layer?.id === 'gen-ash-fall') return 'atmosphere'; // Slow ash/snow
+  if (layer?.id === 'gen-fog-bank') return 'atmosphere'; // Rolling fog
+  if (layer?.id === 'gen-smoke-beams') return 'atmosphere'; // Haze light shafts
+  if (layer?.id === 'gen-rain-storm') return 'atmosphere'; // Storm rain + glow
+  if (layer?.id === 'gen-truss-lights') return 'support'; // Rigging + fixtures
+  if (layer?.id === 'gen-amp-stack') return 'core'; // Rock backline
+  if (layer?.id === 'gen-color-wash') return 'atmosphere'; // Saturated wash
+  if (layer?.id === 'gen-burning-skull') return 'core'; // Metal centerpiece
+  if (layer?.id === 'gen-lightning-storm') return 'atmosphere'; // Storm bolts
   if (layer?.id === 'gen-strobe') return 'core'; // Full screen flash, high impact
   if (layer?.id === 'gen-shape-burst') return 'support'; // Beat-synced shapes
   if (layer?.id === 'gen-grid-tunnel') return 'atmosphere'; // Background grid effect

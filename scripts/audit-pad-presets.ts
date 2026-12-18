@@ -4,6 +4,7 @@
 // misrender generator presets). Measures early + late luma/motion and the
 // WCAG flash rate (same analysis as audit-flashing-v2, full-frame + quadrants).
 // Usage: ts-node --transpile-only scripts/audit-pad-presets.ts --list=<file of preset basenames> [--late=15] [--json=out]
+//          [--dir=assets/presets] (where the listed files live) [--shard=i/n] (every n-th file from i)
 import fs from 'fs';
 import path from 'path';
 import puppeteer from 'puppeteer';
@@ -11,7 +12,10 @@ import { migratePreset, validatePreset, applyPresetV6 } from '../src/shared/pres
 import { DEFAULT_PROJECT } from '../src/shared/project';
 
 const opt = (n: string, d?: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const files = fs.readFileSync(opt('list')!, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+const DIR = opt('dir', 'assets/presets')!;
+const [SHARD_I, SHARD_N] = (opt('shard', '0/1')!).split('/').map(Number);
+const files = fs.readFileSync(opt('list')!, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)
+  .filter((_, i) => i % SHARD_N === SHARD_I);
 const LATE = Number(opt('late', '15'));
 const JSON_OUT = opt('json');
 
@@ -56,7 +60,7 @@ const JSON_OUT = opt('json');
       await boot();
       sinceBoot = 1;
     }
-    const raw = JSON.parse(fs.readFileSync(path.join('assets/presets', f), 'utf8'));
+    const raw = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
     const m = migratePreset(raw);
     const v = m.success ? validatePreset(m.preset) : { valid: false, errors: m.errors };
     if (!m.success || !v.valid) { results.push({ file: f, name: raw.metadata?.name, loadError: (v as any).errors?.slice(0, 2) }); console.log(`LOADFAIL ${f}`); continue; }

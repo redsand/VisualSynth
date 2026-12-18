@@ -24,3 +24,6 @@ showcase-performance.project-sues.json
 showcase-unique-100.project.json
 showcase-quality-tonight.project.json
 tonight-safe.project.json
+
+# Generator audit screenshots (regenerable via scripts/audit-project.ts).
+generator-audit-results/**/*.png

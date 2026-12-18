@@ -17,6 +17,36 @@ describe('GeneratorShaderBlocks registry', () => {
     expect(missing.length).toBe(0);
   });
 
+  // Inverse of the test above: a block whose id is not in GENERATORS can never
+  // be activated (resolveGeneratorId refuses unknown ids), so it is dead code
+  // that still bloats every compiled shader that requests it.
+  it('has a GENERATORS entry for every shader block id (no dead blocks)', () => {
+    const generatorIds = new Set(GENERATORS.map(g => g.id));
+    const dead = GENERATOR_SHADER_BLOCKS.map(b => b.id).filter(id => !generatorIds.has(id));
+    expect(dead, `Shader blocks with no GENERATORS entry: ${dead.join(', ')}`).toEqual([]);
+  });
+
+  // A block that declares an Opacity uniform but whose id resolves to no
+  // registry type (or a type without an opacity param) gets ONLY its Enabled
+  // flag uploaded — Opacity stays at the GL default 0 and the generator
+  // renders pure black in every project (radar-hud and wormhole-core shipped
+  // this way; found 2026-12-03).
+  it('every block with an Opacity uniform has a registry type with an opacity param', async () => {
+    const { getLayerType } = await import('../src/shared/parameterRegistry');
+    for (const block of GENERATOR_SHADER_BLOCKS) {
+      // Known stubs (return vec3(0.0) placeholder bodies) are skipped: they
+      // have no activation path (their quick-adds create base layers), and
+      // implementing them as real shaders is tracked wave work. Everything
+      // else that declares Opacity MUST resolve — radar-hud and wormhole-core
+      // shipped black for this reason (found 2026-12-03).
+      if (block.functions.includes('return vec3(0.0); }')) continue;
+      if (!/uniform float u\w+Opacity;/.test(block.uniforms)) continue;
+      const type = getLayerType(block.id);
+      expect(type, `${block.id} declares an Opacity uniform but has no registry type — resolver skips params, opacity stays 0, generator renders black`).toBeTruthy();
+      expect(type?.params.some(p => p.id === 'opacity'), `${block.id} registry type lacks an opacity param`).toBe(true);
+    }
+  });
+
   it('every block has a mainCall', () => {
     for (const block of GENERATOR_SHADER_BLOCKS) {
       expect(block.mainCall, `Block ${block.id} has mainCall`).toBeTruthy();

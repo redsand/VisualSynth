@@ -30,7 +30,7 @@ import { createLayerPanel } from './ui/panels/LayerPanel';
 import { createMixerPanel } from './ui/panels/MixerPanel';
 import { createSdfPanel } from './ui/panels/SdfPanel';
 import { createOutputManagerPanel, injectOutputManagerStyles } from './ui/panels/OutputManagerPanel';
-import { registerSdfNodes } from './sdf/nodes';
+import { registerSdfNodes, sdfRegistry } from './sdf/nodes';
 import { modulateSdfScene } from './sdf/applySdfModulation';
 import { createModulationPanel } from './ui/panels/ModulationPanel';
 import { getBeatMs, getNextQuantizedTimeMs, QuantizationUnit } from '../shared/quantization';
@@ -380,6 +380,7 @@ const perfAddLayerButton = document.getElementById('perf-add-layer') as HTMLButt
 const designAddLayerButton = document.getElementById('design-add-layer') as HTMLButtonElement;
 const generatorPanel = document.getElementById('generator-panel') as HTMLDivElement;
 const perfPaletteGrid = document.getElementById('perf-palette-grid') as HTMLDivElement;
+const mixerPaletteGrid = document.getElementById('mixer-palette-grid') as HTMLDivElement;
 const overlayCanvas = document.getElementById('overlay-canvas') as HTMLCanvasElement;
 const overlayAddImageBtn = document.getElementById('overlay-add-image') as HTMLButtonElement;
 const overlayAddTextBtn = document.getElementById('overlay-add-text') as HTMLButtonElement;
@@ -506,6 +507,8 @@ const styleContrast = document.getElementById('style-contrast') as HTMLInputElem
 const styleSaturation = document.getElementById('style-saturation') as HTMLInputElement;
 const styleShift = document.getElementById('style-shift') as HTMLInputElement;
 const macroList = document.getElementById('macro-list') as HTMLDivElement;
+const audioReactionSlider = document.getElementById('audio-reaction') as HTMLInputElement;
+const audioReactionValue = document.getElementById('audio-reaction-value') as HTMLElement;
 const macroEnergy = document.getElementById('macro-energy') as HTMLInputElement;
 const macroMotion = document.getElementById('macro-motion') as HTMLInputElement;
 const macroColor = document.getElementById('macro-color') as HTMLInputElement;
@@ -3360,6 +3363,9 @@ const modSourceOptions = [
 const globalModTargets = GLOBAL_MOD_TARGETS;
 
 function buildModTargetOptions() {
+  // First call happens at module scope, before init registers the SDF nodes;
+  // register() is idempotent, so top up an empty registry here.
+  if (sdfRegistry.getAll().length === 0) registerSdfNodes();
   const activeScene =
     currentProject.scenes.find((s) => s.id === currentProject.activeSceneId) ??
     currentProject.scenes[0];
@@ -3378,6 +3384,43 @@ function buildModTargetOptions() {
         min: p.min ?? 0,
         max: p.max ?? 1
       });
+    }
+    // SDF node instance params are modulated at `${instanceId}.${paramId}`
+    // (vectors per component .x/.y/.z/.w — see applySdfModulation), but were
+    // never listed in any target picker, so params like the Twist nodes'
+    // strength were modulatable in the data model yet impossible to select
+    // ("twist is not available as a modulation value"). List every
+    // modulatable node param so the dropdown covers all modulation values.
+    const sdfNodes = layer.sdfScene?.nodes;
+    if (Array.isArray(sdfNodes)) {
+      const seenLabels = new Set<string>();
+      for (const node of sdfNodes) {
+        if (node.enabled === false) continue;
+        const def = sdfRegistry.get(node.nodeId);
+        if (!def) continue;
+        const nodeLabel = node.label || def.name;
+        for (const p of def.parameters) {
+          if (!p.modulatable) continue;
+          const comps =
+            p.type === 'vec2' ? ['x', 'y'] :
+            p.type === 'vec3' ? ['x', 'y', 'z'] :
+            (p.type === 'vec4' || p.type === 'color') ? ['x', 'y', 'z', 'w'] :
+            [''];
+          for (const comp of comps) {
+            const label = `${nodeLabel} ${p.name}${comp ? ' ' + comp.toUpperCase() : ''}`;
+            // Two instances of the same node type would produce duplicate
+            // labels; disambiguate with the instance id tail.
+            const deduped = seenLabels.has(label) ? `${label} (${node.instanceId.slice(-4)})` : label;
+            seenLabels.add(label);
+            layerTargets.push({
+              id: `${node.instanceId}.${p.id}${comp ? '.' + comp : ''}`,
+              label: deduped,
+              min: p.min ?? 0,
+              max: p.max ?? 1
+            });
+          }
+        }
+      }
     }
   }
   return [...layerTargets, ...globalModTargets];
@@ -5920,7 +5963,11 @@ const renderAssets = () => {
   refreshShaderTargetOptions();
 };
 
-const ASSET_LAYER_IDS = ['layer-plasma', 'layer-spectrum', 'layer-media', 'gen-asset-vortex', 'gen-asset-slices', 'gen-asset-polar', 'gen-asset-mosaic', 'gen-asset-ripple', 'gen-asset-scatter', 'gen-asset-echo'] as const;
+// gen-signal-noise must be here: glRenderer's AssetLayerId + texture-unit map
+// support it, but the per-frame syncRendererAssetBindingsForScene only binds
+// ids in this list — leaving it out meant the Signal Noise generator could
+// never receive its asset texture on the preview canvas.
+const ASSET_LAYER_IDS = ['layer-plasma', 'layer-spectrum', 'layer-media', 'gen-asset-vortex', 'gen-asset-slices', 'gen-asset-polar', 'gen-asset-mosaic', 'gen-asset-ripple', 'gen-asset-scatter', 'gen-asset-echo', 'gen-video-loop', 'gen-signal-noise'] as const;
 type AssetLayerId = (typeof ASSET_LAYER_IDS)[number];
 const isAssetLayerId = (layerId: string): layerId is AssetLayerId =>
   (ASSET_LAYER_IDS as readonly string[]).includes(layerId);
@@ -5939,7 +5986,9 @@ const DEFAULT_ASSET_BLEND_MODES: Record<AssetLayerId, number> = {
   'gen-asset-mosaic': 3,
   'gen-asset-ripple': 3,
   'gen-asset-scatter': 3,
-  'gen-asset-echo': 1
+  'gen-asset-echo': 1,
+  'gen-video-loop': 0,
+  'gen-signal-noise': 1
 };
 const DEFAULT_ASSET_AUDIO_REACT: Record<AssetLayerId, number> = {
   'layer-plasma': 0.6,
@@ -5951,7 +6000,9 @@ const DEFAULT_ASSET_AUDIO_REACT: Record<AssetLayerId, number> = {
   'gen-asset-mosaic': 0.5,
   'gen-asset-ripple': 0.5,
   'gen-asset-scatter': 0.5,
-  'gen-asset-echo': 0.5
+  'gen-asset-echo': 0.5,
+  'gen-video-loop': 0.5,
+  'gen-signal-noise': 0.5
 };
 const assetLayerBlendModes: Record<AssetLayerId, number> = { ...DEFAULT_ASSET_BLEND_MODES };
 const assetLayerAudioReact: Record<AssetLayerId, number> = { ...DEFAULT_ASSET_AUDIO_REACT };
@@ -8122,6 +8173,35 @@ const applyGeneratorVariant = (
   renderLayerList();
 };
 
+// Create/enable a layer carrying the VARIANT id itself. Variant-* shader
+// blocks are distinct looks (kaleido iris, spiral tunnel, ember fractal…)
+// with their own registry entries — the old recipe path spawned retuned base
+// layers (mostly plasma), so a dozen picker entries looked identical.
+const applyVariantLayerById = (
+  variantId: string,
+  options: { opacity?: number; blendMode?: LayerConfig['blendMode'] } = {}
+) => {
+  const scene = currentProject.scenes.find((item) => item.id === currentProject.activeSceneId);
+  if (!scene) return;
+  let layer = scene.layers.find((item) => item.id === variantId);
+  if (!layer) {
+    const entry = getVisibleGenerators().find((g) => g.id === variantId);
+    layer = {
+      id: variantId,
+      name: entry?.name ?? variantId,
+      role: getDefaultRoleForLayerId(variantId),
+      enabled: true,
+      opacity: options.opacity ?? 0.85,
+      blendMode: options.blendMode ?? 'screen',
+      transform: { x: 0, y: 0, scale: 1, rotation: 0 }
+    };
+    scene.layers.push(layer);
+  } else {
+    layer.enabled = true;
+  }
+  renderLayerList();
+};
+
 const renderGeneratorList = (container: HTMLElement, items: GeneratorId[]) => {
   container.innerHTML = '';
   items.forEach((id) => {
@@ -8582,18 +8662,8 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Audio Geometry added.');
   }
   if (id === 'variant-audio-geometry-prism') {
-    applyGeneratorVariant('layer-glyph', {
-      name: 'Glyph Language',
-      params: { speed: 1.4 },
-      opacity: 0.6,
-      blendMode: 'screen'
-    });
-    applyGeneratorVariant('layer-crystal', {
-      name: 'Crystal Harmonics',
-      params: { speed: 1.2, scale: 1.4 },
-      opacity: 0.55,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-audio-geometry-prism', { opacity: 0.6, blendMode: 'screen' });
+    applyVariantLayerById('variant-audio-geometry-prism', { opacity: 0.6, blendMode: 'screen' });
     setStatus('Generator: Audio Geometry (Prism) added.');
   }
   if (id === 'gen-organic-fluid') {
@@ -8612,18 +8682,8 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Organic Fluid added.');
   }
   if (id === 'variant-organic-fluid-ink') {
-    applyGeneratorVariant('layer-inkflow', {
-      name: 'Ink Flow',
-      params: { speed: 1.4, scale: 1.8 },
-      opacity: 0.85,
-      blendMode: 'screen'
-    });
-    applyGeneratorVariant('layer-plasma', {
-      name: 'Shader Plasma',
-      params: { speed: 0.6, scale: 1.3, complexity: 0.5 },
-      opacity: 0.45,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-organic-fluid-ink', { opacity: 0.85, blendMode: 'screen' });
+    applyVariantLayerById('variant-organic-fluid-ink', { opacity: 0.85, blendMode: 'screen' });
     setStatus('Generator: Organic Fluid (Ink) added.');
   }
   if (id === 'gen-neon-wireframe') {
@@ -8642,18 +8702,8 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Neon Wireframe added.');
   }
   if (id === 'variant-neon-wireframe-grid') {
-    applyGeneratorVariant('layer-topo', {
-      name: 'Topo Terrain',
-      params: { scale: 2.0, elevation: 0.9 },
-      opacity: 0.8,
-      blendMode: 'screen'
-    });
-    applyGeneratorVariant('layer-spectrum', {
-      name: 'Spectrum Bars',
-      params: {},
-      opacity: 0.25,
-      blendMode: 'add'
-    });
+    applyVariantLayerById('variant-neon-wireframe-grid', { opacity: 0.8, blendMode: 'screen' });
+    applyVariantLayerById('variant-neon-wireframe-grid', { opacity: 0.8, blendMode: 'screen' });
     setStatus('Generator: Neon Wireframe (Grid) added.');
   }
   if (id === 'gen-glitch-datamosh') {
@@ -8672,6 +8722,7 @@ const addGenerator = (id: GeneratorId) => {
     effectPosterize.value = '0.45';
     effectBlur.value = '0.2';
     applyEffectControls();
+    applyVariantLayerById('variant-glitch-datamosh-hard', { opacity: 0.9, blendMode: 'screen' });
     setStatus('Generator: Glitch Datamosh (Hard) added.');
   }
   if (id === 'gen-particle-swarm') {
@@ -8728,12 +8779,7 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Typography Reveal (add a text/media asset).');
   }
   if (id === 'variant-typography-reveal-glow') {
-    applyGeneratorVariant('layer-media', {
-      name: 'Media Overlay',
-      params: {},
-      opacity: 0.95,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-typography-reveal-glow', { opacity: 0.95, blendMode: 'screen' });
     effectsEnabled.checked = true;
     effectBloom.value = '0.35';
     applyEffectControls();
@@ -8753,12 +8799,7 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Kaleido Shards added.');
   }
   if (id === 'variant-kaleido-shard-iris') {
-    applyGeneratorVariant('layer-plasma', {
-      name: 'Shader Plasma',
-      params: { speed: 0.9, scale: 1.8, complexity: 0.7 },
-      opacity: 0.85,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-kaleido-shard-iris', { opacity: 0.85, blendMode: 'screen' });
     effectsEnabled.checked = true;
     effectKaleidoscope.value = '0.9';
     effectBloom.value = '0.3';
@@ -8781,18 +8822,8 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Radar HUD added.');
   }
   if (id === 'variant-radar-hud-deep') {
-    applyGeneratorVariant('layer-oscillo', {
-      name: 'Sacred Oscilloscope',
-      params: {},
-      opacity: 0.95,
-      blendMode: 'screen'
-    });
-    applyGeneratorVariant('layer-topo', {
-      name: 'Topo Terrain',
-      params: { scale: 1.3, elevation: 0.6 },
-      opacity: 0.35,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-radar-hud-deep', { opacity: 0.95, blendMode: 'screen' });
+    applyVariantLayerById('variant-radar-hud-deep', { opacity: 0.95, blendMode: 'screen' });
     setStatus('Generator: Radar HUD (Deep) added.');
   }
   if (id === 'gen-fractal-bloom') {
@@ -8808,12 +8839,7 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Fractal Bloom added.');
   }
   if (id === 'variant-fractal-bloom-ember') {
-    applyGeneratorVariant('layer-plasma', {
-      name: 'Shader Plasma',
-      params: { speed: 0.75, scale: 2.0, complexity: 0.9 },
-      opacity: 0.9,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-fractal-bloom-ember', { opacity: 0.9, blendMode: 'screen' });
     effectsEnabled.checked = true;
     effectBloom.value = '0.5';
     effectPosterize.value = '0.15';
@@ -8836,6 +8862,7 @@ const addGenerator = (id: GeneratorId) => {
     effectPosterize.value = '0.25';
     effectFeedback.value = '0.12';
     applyEffectControls();
+    applyVariantLayerById('variant-vhs-scanline-warp', { opacity: 0.9, blendMode: 'screen' });
     setStatus('Generator: VHS Scanline (Warp) added.');
   }
   if (id === 'gen-tunnel-warp') {
@@ -8852,12 +8879,7 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Tunnel Warp added.');
   }
   if (id === 'variant-tunnel-warp-spiral') {
-    applyGeneratorVariant('layer-plasma', {
-      name: 'Shader Plasma',
-      params: { speed: 1.2, scale: 1.5, complexity: 0.8 },
-      opacity: 0.8,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-tunnel-warp-spiral', { opacity: 0.8, blendMode: 'screen' });
     effectsEnabled.checked = true;
     effectFeedback.value = '0.7';
     effectKaleidoscope.value = '0.45';
@@ -8877,12 +8899,7 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Wormhole Core added.');
   }
   if (id === 'variant-wormhole-core-echo') {
-    applyGeneratorVariant('layer-portal', {
-      name: 'Wormhole Portal',
-      params: { style: 1, autoSpawn: 1 },
-      opacity: 0.85,
-      blendMode: 'screen'
-    });
+    applyVariantLayerById('variant-wormhole-core-echo', { opacity: 0.85, blendMode: 'screen' });
     effectsEnabled.checked = true;
     effectFeedback.value = '0.55';
     effectBloom.value = '0.2';
@@ -8905,18 +8922,8 @@ const addGenerator = (id: GeneratorId) => {
     setStatus('Generator: Nebula Drift added.');
   }
   if (id === 'variant-nebula-drift-cold') {
-    applyGeneratorVariant('layer-plasma', {
-      name: 'Shader Plasma',
-      params: { speed: 0.6, scale: 2.1, complexity: 0.5 },
-      opacity: 0.7,
-      blendMode: 'screen'
-    });
-    applyGeneratorVariant('layer-spectrum', {
-      name: 'Spectrum Bars',
-      params: {},
-      opacity: 0.25,
-      blendMode: 'add'
-    });
+    applyVariantLayerById('variant-nebula-drift-cold', { opacity: 0.7, blendMode: 'screen' });
+    applyVariantLayerById('variant-nebula-drift-cold', { opacity: 0.7, blendMode: 'screen' });
     setStatus('Generator: Nebula Drift (Cold) added.');
   }
   if (id === 'gen-laser-beam') {
@@ -9450,6 +9457,22 @@ const addGenerator = (id: GeneratorId) => {
       renderLayerList();
     }
     setStatus('Generator: Boss Health added.');
+  }
+  if (id === 'gen-video-loop') {
+    // A scene that IS a video: add the layer, then go straight to the video
+    // file picker when nothing is bound — the import flow auto-assigns the
+    // new video to the waiting layer and it loops by default.
+    const scene = currentProject.scenes.find((item) => item.id === currentProject.activeSceneId);
+    if (scene) {
+      const layer = ensureGeneratorLayer(scene, 'gen-video-loop', 'Video Loop', { blendMode: 'normal' });
+      renderLayerList();
+      if (!layer.assetId) {
+        setStatus('Video Loop added — pick a video file to play...');
+        void importVideoAsset();
+      } else {
+        setStatus('Video Loop added.');
+      }
+    }
   }
   generatorRecentsState = updateRecents(generatorRecentsState, id);
   saveGeneratorLibrary();
@@ -10290,25 +10313,53 @@ const initPalettes = () => {
 };
 
 function renderPerfPaletteGrid() {
-  if (!perfPaletteGrid) return;
-  perfPaletteGrid.innerHTML = '';
+  // The Mixer tab carries the same palette grid in the same right-side spot
+  // as the Performance tab, so both render together.
+  const grids = [perfPaletteGrid, mixerPaletteGrid].filter(Boolean);
+  if (grids.length === 0) return;
+  grids.forEach((grid) => { grid.innerHTML = ''; });
   const palettes = currentProject.palettes;
   palettes.forEach((palette) => {
-    const swatch = document.createElement('div');
-    swatch.className = `perf-palette-swatch${palette.id === currentProject.activePaletteId ? ' active' : ''}`;
-    swatch.title = palette.name;
     const gradient = palette.colors.map((c, i) => {
       const pct = (i / (palette.colors.length - 1)) * 100;
       return `${c} ${pct}%`;
     }).join(', ');
-    swatch.style.background = `linear-gradient(to right, ${gradient})`;
-    swatch.addEventListener('click', () => {
-      applyPaletteSelection(palette.id, { userPick: true });
-      paletteSelect.value = palette.id;
-      renderPerfPaletteGrid();
-      setStatus(`Palette: ${palette.name}`);
+    grids.forEach((grid) => {
+      const swatch = document.createElement('div');
+      swatch.className = `perf-palette-swatch${palette.id === currentProject.activePaletteId ? ' active' : ''}`;
+      swatch.title = palette.name;
+      swatch.style.background = `linear-gradient(to right, ${gradient})`;
+      swatch.addEventListener('click', () => {
+        applyPaletteSelection(palette.id, { userPick: true });
+        paletteSelect.value = palette.id;
+        renderPerfPaletteGrid();
+        setStatus(`Palette: ${palette.name}`);
+      });
+      grid.appendChild(swatch);
     });
-    perfPaletteGrid.appendChild(swatch);
+  });
+}
+
+// Audio Reaction slider: 1 = instant (legacy), lower = lazier glide.
+// Label shows the smoothing time constant so "slow" is concrete.
+const audioReactionGlideSeconds = (reaction: number) =>
+  0.5 * (1 / Math.min(Math.max(reaction, 0.15), 1) - 1);
+const syncAudioReactionUI = () => {
+  const reaction = currentProject.audioReaction ?? 1;
+  if (audioReactionSlider) {
+    audioReactionSlider.value = String(Math.min(Math.max(reaction, 0.15), 1));
+  }
+  if (audioReactionValue) {
+    audioReactionValue.textContent =
+      reaction >= 1 ? 'Instant' : `${audioReactionGlideSeconds(reaction).toFixed(1)}s glide`;
+  }
+};
+if (audioReactionSlider) {
+  audioReactionSlider.addEventListener('input', () => {
+    currentProject.audioReaction = Number(audioReactionSlider.value);
+    syncAudioReactionUI();
+    const glide = audioReactionGlideSeconds(currentProject.audioReaction);
+    setStatus(glide < 0.05 ? 'Audio reaction: instant' : `Audio reaction: ${glide.toFixed(1)}s glide`);
   });
 }
 
@@ -10340,9 +10391,16 @@ const initMacros = () => {
   const engineMacroCount = engine ? engine.macros.length : 8;
 
   currentProject.macros.forEach((macro, index) => {
+    // A macro row is ACTIVE when it is an engine slot OR when the project
+    // macro itself has modulation targets — project macros (effects.bloom,
+    // particles.glow, …) are functional regardless of engine, and no engine
+    // defines more than 5 slots, so gating on engine count alone grayed out
+    // working macros (all 8 under engine-none).
     const isEngineMacro = index < engineMacroCount;
+    const hasTargets = (macro.targets?.length ?? 0) > 0;
+    const isActive = isEngineMacro || hasTargets;
     const row = document.createElement('div');
-    row.className = `macro-row${!isEngineMacro ? ' macro-inactive' : ''}`;
+    row.className = `macro-row${!isActive ? ' macro-inactive' : ''}`;
 
     const label = document.createElement('div');
     label.className = 'macro-label';
@@ -10354,7 +10412,7 @@ const initMacros = () => {
     slider.max = '1';
     slider.step = '0.01';
     slider.value = String(macro.value);
-    slider.disabled = !isEngineMacro;
+    slider.disabled = !isActive;
     slider.dataset.learnTarget = `macro-${index + 1}.value`;
     slider.dataset.learnLabel = macro.name || `Macro ${index + 1}`;
     slider.addEventListener('input', () => {
@@ -10394,15 +10452,19 @@ const initMacros = () => {
   });
 
   // Update Macro Hero Grid Visibility
+  // The hero sliders (Energy/Motion/Color/Density) mirror the PROJECT's
+  // first four macros — not engine slots — so the hero is governed by the
+  // project's macro list, not the engine's. Engine-none no longer hides it.
+  const projectMacroCount = currentProject.macros?.length ?? 0;
   const heroItems = macroHero?.querySelectorAll('.macro-hero-item');
   heroItems?.forEach((item, index) => {
       // Inactive macros are hidden, not dimmed: dimmed sliders showing "0.50"
       // read as broken controls (Mixer tab, 2026-11-22).
-      (item as HTMLElement).classList.toggle('hidden', index >= engineMacroCount);
+      (item as HTMLElement).classList.toggle('hidden', index >= projectMacroCount);
   });
-  // No active macros (engine "None"): hide the whole block so the panel opens
+  // No project macros at all: hide the whole block so the panel opens
   // on controls that work.
-  macroHero?.classList.toggle('macro-hero-empty', engineMacroCount === 0);
+  macroHero?.classList.toggle('macro-hero-empty', projectMacroCount === 0);
 
   initLearnables();
   updateMacroPreviews();
@@ -13516,6 +13578,13 @@ setInterval(sampleOutputHealth, 10000);
 // never identified — it only seemed to work because a detector misfire fired
 // ~33s after start (fixed 2026-11-24). After 15s of continuous music with no
 // identified track, look it up; retry every 60s until one is identified.
+// In MIC mode (djSoftwareEnabled off) this interval is also the only
+// re-identification path once a track IS known: the Serato poll is off and the
+// spectral change detector is unreliable through a real mic (hot same-BPM
+// blends never cross the 0.15 threshold), so the DJ had to press Detect for
+// every transition. So in mic mode it keeps polling — the 60s cadence plus the
+// gate's same-track cooldown and no-match backoff keep lookup cost bounded,
+// and a same-track result is a no-op for overlays/rotation.
 let musicSinceMs = 0;
 let lastInitialLookupAt = 0;
 setInterval(() => {
@@ -13524,7 +13593,7 @@ setInterval(() => {
   if (!hearingMusic) { musicSinceMs = 0; return; }
   if (!musicSinceMs) musicSinceMs = now;
   if ((window as any).__vsTraceInitial) console.log('[InitialSongId] tick', { rms: audioState.rms, musicFor: now - musicSinceMs, key: nowPlayingGate.currentTrackKey, configured: isNowPlayingLookupConfigured(nowPlayingSettings), inFlight: nowPlayingLookupInFlight });
-  if (nowPlayingGate.currentTrackKey) return;               // already identified
+  if (nowPlayingGate.currentTrackKey && nowPlayingSettings.djSoftwareEnabled) return; // Serato owns song tracking; in mic mode keep re-checking (60s throttle below)
   if (now - musicSinceMs < 15000) return;                    // let the song settle
   if (now - lastInitialLookupAt < 60000) return;             // at most once a minute
   if (!isNowPlayingLookupConfigured(nowPlayingSettings) || nowPlayingLookupInFlight) return;
@@ -16012,6 +16081,44 @@ const render = (time: number) => {
   const legacyNeutral = isLegacyNeutralProject(currentProject);
   const hasActiveEngine = Boolean(currentProject.activeEngineId && currentProject.activeEngineId !== 'engine-none');
 
+  // Global Audio Reaction control: exponential smoothing of the audio
+  // envelope that drives VISUALS. reaction 1 = instant (legacy behavior);
+  // <1 = lazier glide (tau = 0.5*(1/reaction - 1) seconds, ~2.8s at 0.15).
+  // UI meters and song detection read raw audioState and stay untouched.
+  const reactionAudio = (() => {
+    const s = { rms: 0, peak: 0, bass: 0, mid: 0, treb: 0, bassAtt: 0, midAtt: 0, trebAtt: 0 };
+    const spectrum = new Float32Array(64);
+    let primed = false;
+    const prime = () => {
+      s.rms = audioState.rms; s.peak = audioState.peak;
+      s.bass = audioState.bass; s.mid = audioState.mid; s.treb = audioState.treb;
+      s.bassAtt = audioState.bassAtt; s.midAtt = audioState.midAtt; s.trebAtt = audioState.trebAtt;
+      spectrum.set(audioState.spectrum);
+      primed = true;
+    };
+    return (dt: number) => {
+      const reaction = currentProject.audioReaction ?? 1;
+      if (!primed || reaction >= 1 || dt <= 0) {
+        prime();
+        return { ...s, spectrum };
+      }
+      const tau = Math.max(0.5 * (1 / Math.max(reaction, 0.15) - 1), 0.02);
+      const alpha = 1 - Math.exp(-dt / tau);
+      s.rms += (audioState.rms - s.rms) * alpha;
+      s.peak += (audioState.peak - s.peak) * alpha;
+      s.bass += (audioState.bass - s.bass) * alpha;
+      s.mid += (audioState.mid - s.mid) * alpha;
+      s.treb += (audioState.treb - s.treb) * alpha;
+      s.bassAtt += (audioState.bassAtt - s.bassAtt) * alpha;
+      s.midAtt += (audioState.midAtt - s.midAtt) * alpha;
+      s.trebAtt += (audioState.trebAtt - s.trebAtt) * alpha;
+      for (let i = 0; i < spectrum.length; i += 1) {
+        spectrum[i] += (audioState.spectrum[i] - spectrum[i]) * alpha;
+      }
+      return { ...s, spectrum };
+    };
+  })();
+
   const buildRenderStateForScene = (renderScene: typeof activeScene | undefined, dt: number, frame: number) => {
     const isBlendTarget = renderScene === activeScene || renderScene === outputScene;
 
@@ -16490,16 +16597,17 @@ const render = (time: number) => {
         expressive.spectralSmear.intentBinding
       )
     : 0;
+  const reaction = reactionAudio(dt);
   const renderState: RenderState = {
     timeMs: transportTimeMs,
-    rms: audioState.rms,
-    peak: audioState.peak,
-    bass: audioState.bass,
-    mid: audioState.mid,
-    treb: audioState.treb,
-    bassAtt: audioState.bassAtt,
-    midAtt: audioState.midAtt,
-    trebAtt: audioState.trebAtt,
+    rms: reaction.rms,
+    peak: reaction.peak,
+    bass: reaction.bass,
+    mid: reaction.mid,
+    treb: reaction.treb,
+    bassAtt: reaction.bassAtt,
+    midAtt: reaction.midAtt,
+    trebAtt: reaction.trebAtt,
     strobe: strobeIntensity,
     plasmaEnabled,
     spectrumEnabled,
@@ -16517,7 +16625,7 @@ const render = (time: number) => {
     shapeBurstSpawnTimes,
     shapeBurstActives,
     milkDropShaderData: hasMilkDropShaderCode(renderScene?._shaderData) ? renderScene!._shaderData! : null,
-    spectrum: audioState.spectrum,
+    spectrum: reaction.spectrum,
     contrast: moddedStyle.contrast,
     saturation: moddedStyle.saturation,
     paletteShift: moddedStyle.paletteShift,

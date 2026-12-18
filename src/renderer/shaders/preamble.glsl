@@ -7,6 +7,10 @@ uniform vec2 uResolution;
 uniform float uRms;
 uniform float uPeak;
 uniform float uStrobe;
+// Beat pulse envelope (0..1, spikes on each detected beat and decays) —
+// available to all generator blocks for beat-synced motion (e.g. datamosh's
+// beatSync gate). Uploaded from renderState.glyphBeat each frame.
+uniform float uBeatPulse;
 uniform vec2 uGravityPos[8];
 uniform float uGravityStrength[8];
 uniform float uGravityPolarity[8];

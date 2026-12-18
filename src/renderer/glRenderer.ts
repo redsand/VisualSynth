@@ -1,4 +1,4 @@
-import { toFileUrl } from '../shared/fileUrl';
+import { toFileUrl, toMediaUrl } from '../shared/fileUrl';
 import type { AssetItem, MilkDropShaderData } from '../shared/project';
 import type { AssetTextureSampling } from '../shared/assets';
 import { buildSdfShader } from './sdf/compile/glslBuilder';
@@ -324,27 +324,36 @@ void main() {
   initInternalTextures();
 
   const ensurePreviousFrameTextureSize = () => {
-    if (canvas.width === previousFrameWidth && canvas.height === previousFrameHeight) {
+    // Cache the ALLOCATED size (>=1), not the raw canvas size: a zero-sized
+    // canvas (hidden pane, pre-layout output window) used to compare 0 === 0,
+    // skip allocation, and leave the texture with NO storage — every
+    // clearHistory texSubImage2D then failed with
+    // "GL_INVALID_VALUE: Offset overflows texture dimensions" each frame.
+    const w = Math.max(1, canvas.width);
+    const h = Math.max(1, canvas.height);
+    if (previousFrameWidth === w && previousFrameHeight === h) {
       return false;
     }
     gl.bindTexture(gl.TEXTURE_2D, previousFrameTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, Math.max(1, canvas.width), Math.max(1, canvas.height), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    previousFrameWidth = canvas.width;
-    previousFrameHeight = canvas.height;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    previousFrameWidth = w;
+    previousFrameHeight = h;
     return true;
   };
 
   const clearHistory = () => {
     ensurePreviousFrameTextureSize();
     gl.bindTexture(gl.TEXTURE_2D, previousFrameTexture);
-    const emptyFrame = new Uint8Array(Math.max(1, canvas.width) * Math.max(1, canvas.height) * 4);
+    const w = Math.max(1, canvas.width);
+    const h = Math.max(1, canvas.height);
+    const emptyFrame = new Uint8Array(w * h * 4);
     gl.texSubImage2D(
       gl.TEXTURE_2D,
       0,
       0,
       0,
-      Math.max(1, canvas.width),
-      Math.max(1, canvas.height),
+      w,
+      h,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
       emptyFrame
@@ -723,6 +732,8 @@ void main() {
     gl.uniform1f(getLocation('uGlyphMode'), state.glyphMode);
     gl.uniform1f(getLocation('uGlyphSeed'), state.glyphSeed);
     gl.uniform1f(getLocation('uGlyphBeat'), state.glyphBeat);
+    // Shared beat-pulse envelope for generator blocks (preamble-declared)
+    gl.uniform1f(getLocation('uBeatPulse'), state.glyphBeat ?? 0);
     gl.uniform1f(getLocation('uGlyphSpeed'), state.glyphSpeed || 1.0);
     gl.uniform1f(getLocation('uCrystalEnabled'), getSafeEnabled(state.crystalEnabled, 'medium'));
     gl.uniform1f(getLocation('uCrystalOpacity'), state.crystalOpacity);
@@ -932,6 +943,7 @@ void main() {
     | 'gen-asset-ripple'
     | 'gen-asset-scatter'
     | 'gen-asset-echo'
+    | 'gen-video-loop'
     | 'gen-signal-noise';
 
   const ASSET_LAYER_UNITS: Record<AssetLayerId, number> = {
@@ -951,7 +963,8 @@ void main() {
     // those layers silently overwrote the internal textures they shared a
     // unit with. Move them above the internal range.
     'gen-asset-echo': 19,
-    'gen-signal-noise': 20
+    'gen-signal-noise': 20,
+    'gen-video-loop': 21
   };
 
   interface AssetCacheEntry {
@@ -1062,7 +1075,7 @@ void main() {
       };
       if (!videoOverride) {
         video.addEventListener('error', () => resolve({ assetId: asset.id, texture, video }), { once: true });
-        if (asset.path) { video.src = toFileUrl(asset.path); void video.play().catch(() => undefined); }
+        if (asset.path) { video.src = toMediaUrl(asset.path); void video.play().catch(() => undefined); }
         else { resolve({ assetId: asset.id, texture, video }); return; }
       }
       if (video.readyState >= video.HAVE_CURRENT_DATA) finalize();
@@ -1213,12 +1226,25 @@ void main() {
       'gen-asset-ripple': { enabled: 'uAssetRippleEnabled', sampler: 'uAssetRippleAsset' },
       'gen-asset-scatter': { enabled: 'uAssetScatterEnabled', sampler: 'uAssetScatterAsset' },
       'gen-asset-echo': { enabled: 'uAssetEchoEnabled', sampler: 'uAssetEchoAsset' },
+      'gen-video-loop': { enabled: 'uVideoLoopAssetEnabled', sampler: 'uVideoLoopAsset' },
       'gen-signal-noise': { enabled: 'uSignalNoiseAssetEnabled', sampler: 'uSignalNoiseAsset' }
     };
-    
+
     const names = uniformNames[layerId];
     const enabledLoc = gl.getUniformLocation(prog, names.enabled);
     const samplerLoc = gl.getUniformLocation(prog, names.sampler);
+
+    // The Video Loop shader aspect-corrects the video against the canvas and
+    // needs the media's width/height ratio; upload it from the cache entry
+    // alongside the binding (16:9 fallback before metadata lands).
+    if (layerId === 'gen-video-loop') {
+      const aspectLoc = gl.getUniformLocation(prog, 'uVideoLoopAspect');
+      if (aspectLoc) {
+        const w = entry?.width || 16;
+        const h = entry?.height || 9;
+        gl.uniform1f(aspectLoc, w / h);
+      }
+    }
     
     if (enabledLoc) gl.uniform1f(enabledLoc, entry ? 1 : 0);
     
@@ -1386,6 +1412,7 @@ void main() {
     applyLayerBinding(currentProgram, 'gen-asset-ripple');
     applyLayerBinding(currentProgram, 'gen-asset-scatter');
     applyLayerBinding(currentProgram, 'gen-asset-echo');
+    applyLayerBinding(currentProgram, 'gen-video-loop');
     applyLayerBinding(currentProgram, 'gen-signal-noise');
     
     if (currentProgram === advancedSdfProgram && state.sdfScene) {

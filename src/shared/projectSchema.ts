@@ -929,6 +929,10 @@ export const projectSchema = z.object({
     bpm: z.number().default(120),
     source: z.enum(['manual', 'auto', 'network']).default('auto')
   }).default({ bpm: 120, source: 'auto' }),
+  // Global audio-reaction smoothing for visuals: 1 = instant (legacy
+  // behavior), <1 lazier glide (0.15 ~ 3s time constant), >1 clamps to
+  // instant. UI meters and song detection stay on raw audio.
+  audioReaction: z.number().min(0.15).max(2).default(1),
   customShaderBlocks: z.array(customShaderBlockSchema).default([]),
   overlays: z.array(z.object({
     id: z.string(),

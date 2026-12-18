@@ -101,6 +101,8 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
         type: 'number',
         min: 0,
         max: 1,
+        // Normalized 0..1. The shader maps this to 1..9 octaves (legacy
+        // octave-count values 1..9 from old projects are also accepted).
         default: 0.5,
         description: 'Pattern complexity',
         modulatable: true,
@@ -1893,7 +1895,10 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
     description: 'Datamoshing glitch effect',
     sinceVersion: '1.0.0',
     params: [
-      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 0.6, modulatable: true, midiMappable: true },
+      { id: 'amount', name: 'Amount', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'beatSync', name: 'Beat Sync', type: 'number', min: 0, max: 1, default: 0, modulatable: true, midiMappable: true }
     ]
   },
   {
@@ -1902,7 +1907,9 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
     description: 'Swarming particle system',
     sinceVersion: '1.0.0',
     params: [
-      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'audioReact', name: 'Audio React', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
     ]
   },
   {
@@ -1920,7 +1927,11 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
     description: 'Neon wireframe geometry',
     sinceVersion: '1.0.0',
     params: [
-      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      // Added after the ground-truth audit measured the wireframe at avg luma
+      // 16 / max 52-71 — thin lines that read as "nothing" on a real screen.
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'audioReact', name: 'Audio React', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
     ]
   },
   {
@@ -2046,6 +2057,17 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
       { id: 'count', name: 'Echo Count', type: 'number', min: 1, max: 5, default: 3.0, modulatable: true, midiMappable: true },
       { id: 'spread', name: 'Spread', type: 'number', min: 0, max: 1, default: 0.15, modulatable: true, midiMappable: true },
       { id: 'fade', name: 'Fade', type: 'number', min: 0.1, max: 1, default: 0.6, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'video-loop',
+    name: 'Video Loop',
+    description: 'Fullscreen looping video playback (scene = the video)',
+    sinceVersion: '0.9.12',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'fit', name: 'Fit', type: 'enum', default: 0, options: [{ value: 0, label: 'Cover' }, { value: 1, label: 'Contain' }, { value: 2, label: 'Stretch' }], modulatable: false, midiMappable: true },
+      { id: 'audioReact', name: 'Audio React', type: 'number', min: 0, max: 1, default: 0.3, modulatable: true, midiMappable: true }
     ]
   },
   {
@@ -2707,6 +2729,661 @@ export const PARAMETER_REGISTRY: LayerTypeDef[] = [
       { id: 'smoke', name: 'Smoke', type: 'number', min: 0, max: 1, default: 0.5, modulatable: true, midiMappable: true },
       { id: 'lavaFlow', name: 'Lava Flow', type: 'number', min: 0, max: 1, default: 0.6, modulatable: true, midiMappable: true }
     ]
+  },
+  {
+    id: 'laser-fan',
+    name: 'Laser Fan',
+    description: 'Sweeping fan of thin laser beams from below the frame, band-driven',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'beams', name: 'Beams', type: 'number', min: 3, max: 32, default: 12, modulatable: true, midiMappable: true },
+      { id: 'spread', name: 'Spread', type: 'number', min: 0.3, max: 2.5, default: 1.4, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'beam-array',
+    name: 'Beam Array',
+    description: 'Wall of moving-head beams sweeping in sync above the stage',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'heads', name: 'Heads', type: 'number', min: 2, max: 24, default: 8, modulatable: true, midiMappable: true },
+      { id: 'sweep', name: 'Sweep', type: 'number', min: 0.1, max: 2.5, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'mirrorball',
+    name: 'Mirrorball',
+    description: 'Rotating disco ball with specular facet glints and light spill',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'facets', name: 'Facets', type: 'number', min: 6, max: 48, default: 24, modulatable: true, midiMappable: true },
+      { id: 'glint', name: 'Glint', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'searchlight',
+    name: 'Searchlight',
+    description: 'Wide crossing sky beams, slow venue searchlight sweeps',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'beams', name: 'Beams', type: 'number', min: 2, max: 8, default: 4, modulatable: true, midiMappable: true },
+      { id: 'spread', name: 'Spread', type: 'number', min: 0.2, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 2, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'gobo-projector',
+    name: 'Gobo Projector',
+    description: 'Rotating gobo wheel projected through haze from above',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'pattern', name: 'Pattern', type: 'number', min: 0, max: 4, default: 1, modulatable: true, midiMappable: true },
+      { id: 'spread', name: 'Spread', type: 'number', min: 0.2, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'scanner-sweep',
+    name: 'Scanner Sweep',
+    description: 'Club scanners sweeping thin light blades from the frame edges',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'scanners', name: 'Scanners', type: 'number', min: 2, max: 6, default: 4, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'led-chase',
+    name: 'LED Chase',
+    description: 'LED wall pixel chase with alternating row direction',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 4, default: 1, modulatable: true, midiMappable: true },
+      { id: 'columns', name: 'Columns', type: 'number', min: 8, max: 64, default: 24, modulatable: true, midiMappable: true },
+      { id: 'rows', name: 'Rows', type: 'number', min: 4, max: 32, default: 12, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'led-strip',
+    name: 'LED Strip',
+    description: 'Stacked pixel strips with running comet chases',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'strips', name: 'Strips', type: 'number', min: 2, max: 16, default: 6, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 4, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'led-matrix',
+    name: 'LED Matrix',
+    description: 'Pixel-mapped dot matrix with center-out ripples',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 8, max: 48, default: 24, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'spotlight-circle',
+    name: 'Spotlight Circle',
+    description: 'Follow-spot pool with a silhouetted figure and dust motes',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'size', name: 'Size', type: 'number', min: 0.2, max: 1, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'focus', name: 'Focus', type: 'number', min: 0.5, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 2, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'blinder-wash',
+    name: 'Blinder Wash',
+    description: 'Blinder wall with slow swells; audio trims amplitude only (flash-audited)',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'banks', name: 'Banks', type: 'number', min: 2, max: 8, default: 4, modulatable: true, midiMappable: true },
+      { id: 'sensitivity', name: 'Sensitivity', type: 'number', min: 0.3, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 1.5, default: 1.0, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'strobe-curtain',
+    name: 'Strobe Curtain',
+    description: 'Curtain strobe line, rate capped below 3/sec (flash-safe design)',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.5, max: 3, default: 2, modulatable: true, midiMappable: true },
+      { id: 'width', name: 'Width', type: 'number', min: 0.05, max: 0.4, default: 0.15, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 1, default: 0.7, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'laser-tunnel',
+    name: 'Laser Tunnel',
+    description: 'Concentric laser rings receding with depth acceleration',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rings', name: 'Rings', type: 'number', min: 3, max: 24, default: 10, modulatable: true, midiMappable: true },
+      { id: 'sectors', name: 'Sectors', type: 'number', min: 2, max: 16, default: 6, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'particle-swarm-bloom-variant',
+    name: 'Particle Swarm (Bloom)',
+    // Registry entry for the variant-particle-swarm-bloom shader block. The
+    // quick-add creates a layer with the variant id directly; without a
+    // registry mapping the resolver uploads only the Enabled flag, so
+    // Opacity stayed at its GL default 0 and the variant rendered black.
+    description: 'Bloom variant of the particle swarm',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'drop-shockwave',
+    name: 'Drop Shockwave',
+    description: 'Expanding impact rings with radial debris on the drop',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.2, max: 4, default: 1.5, modulatable: true, midiMappable: true },
+      { id: 'rings', name: 'Rings', type: 'number', min: 1, max: 6, default: 3, modulatable: true, midiMappable: true },
+      { id: 'debris', name: 'Debris', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'beat-ring',
+    name: 'Beat Ring',
+    description: 'Concentric pulse rings breathing on the kick',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rings', name: 'Rings', type: 'number', min: 1, max: 8, default: 3, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'riser',
+    name: 'Riser',
+    description: 'Accelerating comet-streak build toward the drop, cycling',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'cycle', name: 'Cycle', type: 'number', min: 4, max: 16, default: 8, modulatable: true, midiMappable: true },
+      { id: 'streaks', name: 'Streaks', type: 'number', min: 8, max: 64, default: 24, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'confetti-cannon',
+    name: 'Confetti Cannon',
+    description: 'Ballistic tumbling confetti bursts from stage corners',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'bursts', name: 'Bursts', type: 'number', min: 0.2, max: 4, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'pieces', name: 'Pieces', type: 'number', min: 16, max: 128, default: 48, modulatable: true, midiMappable: true },
+      { id: 'spread', name: 'Spread', type: 'number', min: 0.2, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'pyro-finale',
+    name: 'Pyro Finale',
+    description: 'Gerb spark fountains across the stage front',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.5, max: 4, default: 2, modulatable: true, midiMappable: true },
+      { id: 'height', name: 'Height', type: 'number', min: 0.3, max: 1.5, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'countdown',
+    name: 'Countdown',
+    description: 'Big seven-segment countdown, the drop cue (9..1 looping)',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.2, max: 4, default: 1, modulatable: true, midiMappable: true },
+      { id: 'size', name: 'Size', type: 'number', min: 0.2, max: 1, default: 0.55, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'co2-jet',
+    name: 'CO2 Jet',
+    description: 'CO2 fog plumes billowing from stage-front nozzles',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'jets', name: 'Jets', type: 'number', min: 1, max: 6, default: 3, modulatable: true, midiMappable: true },
+      { id: 'wind', name: 'Wind', type: 'number', min: 0, max: 2, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'hands-up',
+    name: 'Hands Up Crowd',
+    description: 'Crowd silhouettes with raised hands against the backlight',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 8, max: 48, default: 24, modulatable: true, midiMappable: true },
+      { id: 'sway', name: 'Sway', type: 'number', min: 0, max: 1, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'crowd-wave',
+    name: 'Crowd Wave',
+    description: 'Stadium wave of bobbing heads with flying hands',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rows', name: 'Rows', type: 'number', min: 2, max: 8, default: 4, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'singalong',
+    name: 'Singalong',
+    description: 'Giant lyric blocks lighting in karaoke sequence',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'bars', name: 'Bars', type: 'number', min: 2, max: 6, default: 3, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.2, max: 4, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'flame-wall',
+    name: 'Flame Wall',
+    description: 'Wall of fire with fbm tongues along the bottom edge',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'height', name: 'Height', type: 'number', min: 0.2, max: 1, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'turbulence', name: 'Turbulence', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'ember-storm',
+    name: 'Ember Storm',
+    description: 'Swirling rising embers with turbulent curl',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 16, max: 128, default: 64, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'fire-rain',
+    name: 'Fire Rain',
+    description: 'Falling ember heads with fiery tails',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 16, max: 128, default: 24, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.2, max: 3, default: 0.45, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'ash-fall',
+    name: 'Ash Fall',
+    description: 'Slow drifting ash/snow fall for ballads',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 16, max: 128, default: 48, modulatable: true, midiMappable: true },
+      { id: 'wind', name: 'Wind', type: 'number', min: 0, max: 2, default: 0.4, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 0.8, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'fog-bank',
+    name: 'Fog Bank',
+    description: 'Rolling parallax fog layers',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'layers', name: 'Layers', type: 'number', min: 2, max: 6, default: 4, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.05, max: 1, default: 0.25, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 0.2, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'smoke-beams',
+    name: 'Smoke Beams',
+    description: 'Volumetric light shafts falling through haze',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'beams', name: 'Beams', type: 'number', min: 2, max: 12, default: 6, modulatable: true, midiMappable: true },
+      { id: 'haze', name: 'Haze', type: 'number', min: 0.3, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'rain-storm',
+    name: 'Rain Storm',
+    description: 'Heavy slanted rain with low-rate horizon lightning glow',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'density', name: 'Density', type: 'number', min: 16, max: 128, default: 64, modulatable: true, midiMappable: true },
+      { id: 'wind', name: 'Wind', type: 'number', min: 0, max: 2, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'lightning', name: 'Lightning', type: 'number', min: 0, max: 2, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'truss-lights',
+    name: 'Truss Lights',
+    description: 'Stage truss rigging with hanging fixtures and light cones',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'trusses', name: 'Trusses', type: 'number', min: 1, max: 3, default: 2, modulatable: true, midiMappable: true },
+      { id: 'fixtures', name: 'Fixtures', type: 'number', min: 4, max: 16, default: 8, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'amp-stack',
+    name: 'Amp Stack',
+    description: 'Backlit amplifier cabinet wall with glowing power dots',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'stacks', name: 'Stacks', type: 'number', min: 2, max: 8, default: 4, modulatable: true, midiMappable: true },
+      { id: 'glow', name: 'Glow', type: 'number', min: 0.2, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'color-wash',
+    name: 'Color Wash',
+    description: 'Single-hue full-frame lighting wash with slow breathing',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'hue', name: 'Hue', type: 'number', min: 0, max: 1, default: 0.65, modulatable: true, midiMappable: true },
+      { id: 'breathe', name: 'Breathe', type: 'number', min: 0.1, max: 2, default: 0.6, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'burning-skull',
+    name: 'Burning Skull',
+    description: 'Skull silhouette engulfed in flame with ember eyes',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'scale', name: 'Scale', type: 'number', min: 0.3, max: 1, default: 0.6, modulatable: true, midiMappable: true },
+      { id: 'fire', name: 'Fire', type: 'number', min: 0.3, max: 2, default: 1, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'lightning-storm',
+    name: 'Lightning Storm',
+    description: 'Cloud-band lightning bolts, rate capped at 1.5/sec',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true },
+      { id: 'rate', name: 'Rate', type: 'number', min: 0.2, max: 1.5, default: 0.5, modulatable: true, midiMappable: true },
+      { id: 'bolts', name: 'Bolts', type: 'number', min: 1, max: 6, default: 3, modulatable: true, midiMappable: true },
+      { id: 'intensity', name: 'Intensity', type: 'number', min: 0, max: 2, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-audio-geometry-prism',
+    name: 'Audio Geometry (Prism)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Audio Geometry (Prism) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.6, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-organic-fluid-ink',
+    name: 'Organic Fluid (Ink)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Organic Fluid (Ink) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.85, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-neon-wireframe-grid',
+    name: 'Neon Wireframe (Grid)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Neon Wireframe (Grid) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-glitch-datamosh-hard',
+    name: 'Glitch Datamosh (Hard)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Glitch Datamosh (Hard) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-typography-reveal-glow',
+    name: 'Typography Reveal (Glow)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Typography Reveal (Glow) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.95, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-kaleido-shard-iris',
+    name: 'Kaleido Shards (Iris)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Kaleido Shards (Iris) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.85, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-radar-hud-deep',
+    name: 'Radar HUD (Deep)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Radar HUD (Deep) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.95, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-fractal-bloom-ember',
+    name: 'Fractal Bloom (Ember)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Fractal Bloom (Ember) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-vhs-scanline-warp',
+    name: 'VHS Scanline (Warp)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'VHS Scanline (Warp) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-tunnel-warp-spiral',
+    name: 'Tunnel Warp (Spiral)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Tunnel Warp (Spiral) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.8, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-wormhole-core-echo',
+    name: 'Wormhole Core (Echo)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Wormhole Core (Echo) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.85, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'variant-nebula-drift-cold',
+    name: 'Nebula Drift (Cold)',
+    // Registry entry for this variant's DISTINCT shader block. The old
+    // quick-add spawned retuned base layers, so many picker entries
+    // rendered as near-identical plasma (user: "scene 43 same as 35").
+    description: 'Nebula Drift (Cold) — distinct variant shader',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.7, modulatable: true, midiMappable: true },
+      { id: 'speed', name: 'Speed', type: 'number', min: 0.1, max: 3, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'radar-hud',
+    name: 'Radar HUD',
+    // idMapping referenced this type but it never existed, so the resolver
+    // uploaded only the Enabled flag — Opacity stayed at the GL default 0
+    // and the generator rendered pure black in every project (audit + user).
+    description: 'Radar sweep with blips and crosshair',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'wormhole-core',
+    name: 'Wormhole Core',
+    // Same dangling-idMapping defect as radar-hud: Opacity never uploaded.
+    description: 'Concentric wormhole rings with an accretion disk',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 0.9, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'viz-spectrum',
+    name: 'Visualizer: Spectrum',
+    // In-canvas mirrored spectrum analyzer (the DOM overlay never reached the
+    // output window). getLayerType resolves the id directly, so no idMapping
+    // entry is needed.
+    description: 'Mirrored in-canvas audio spectrum analyzer bars',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'viz-waveform',
+    name: 'Visualizer: Waveform',
+    // In-canvas oscillogram from the live waveform texture.
+    description: 'In-canvas horizontal waveform oscillogram',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+    ]
+  },
+  {
+    id: 'viz-oscilloscope',
+    name: 'Visualizer: Oscilloscope',
+    // In-canvas circular scope trace with phosphor glow.
+    description: 'In-canvas circular oscilloscope with phosphor glow',
+    sinceVersion: '2.0.0',
+    params: [
+      { id: 'opacity', name: 'Opacity', type: 'number', min: 0, max: 1, default: 1, modulatable: true, midiMappable: true }
+    ]
   }
 ];
 
@@ -2748,6 +3425,7 @@ export const getLayerType = (layerId: string): LayerTypeDef | undefined => {
     'gen-asset-ripple': 'asset-ripple',
     'gen-asset-scatter': 'asset-scatter',
     'gen-asset-echo': 'asset-echo',
+    'gen-video-loop': 'video-loop',
     'gen-infinite-wormhole': 'infinite-wormhole',
     'gen-ribbon-tunnel': 'ribbon-tunnel',
     'gen-fractal-tunnel': 'fractal-tunnel',
@@ -2886,6 +3564,42 @@ export const getLayerType = (layerId: string): LayerTypeDef | undefined => {
     'gen-firework': 'firework',
     'gen-crystal-cave': 'crystal-cave',
     'gen-volcano': 'volcano',
+    'gen-laser-fan': 'laser-fan',
+    'gen-beam-array': 'beam-array',
+    'gen-mirrorball': 'mirrorball',
+    'gen-searchlight': 'searchlight',
+    'gen-gobo-projector': 'gobo-projector',
+    'gen-scanner-sweep': 'scanner-sweep',
+    'gen-led-chase': 'led-chase',
+    'gen-led-strip': 'led-strip',
+    'gen-led-matrix': 'led-matrix',
+    'gen-spotlight-circle': 'spotlight-circle',
+    'gen-blinder-wash': 'blinder-wash',
+    'gen-strobe-curtain': 'strobe-curtain',
+    'gen-laser-tunnel': 'laser-tunnel',
+    'variant-particle-swarm-bloom': 'particle-swarm-bloom-variant',
+    'gen-drop-shockwave': 'drop-shockwave',
+    'gen-beat-ring': 'beat-ring',
+    'gen-riser': 'riser',
+    'gen-confetti-cannon': 'confetti-cannon',
+    'gen-pyro-finale': 'pyro-finale',
+    'gen-countdown': 'countdown',
+    'gen-co2-jet': 'co2-jet',
+    'gen-hands-up': 'hands-up',
+    'gen-crowd-wave': 'crowd-wave',
+    'gen-singalong': 'singalong',
+    'gen-flame-wall': 'flame-wall',
+    'gen-ember-storm': 'ember-storm',
+    'gen-fire-rain': 'fire-rain',
+    'gen-ash-fall': 'ash-fall',
+    'gen-fog-bank': 'fog-bank',
+    'gen-smoke-beams': 'smoke-beams',
+    'gen-rain-storm': 'rain-storm',
+    'gen-truss-lights': 'truss-lights',
+    'gen-amp-stack': 'amp-stack',
+    'gen-color-wash': 'color-wash',
+    'gen-burning-skull': 'burning-skull',
+    'gen-lightning-storm': 'lightning-storm',
   };
 
   const type = idMapping[layerId] || layerId;
@@ -3117,7 +3831,44 @@ export const buildLegacyTarget = (layerType: string, param: string): string => {
     'whirlpool': 'gen-whirlpool',
     'firework': 'gen-firework',
     'crystal-cave': 'gen-crystal-cave',
-    'volcano': 'gen-volcano'
+    'volcano': 'gen-volcano',
+    'laser-fan': 'gen-laser-fan',
+    'beam-array': 'gen-beam-array',
+    'mirrorball': 'gen-mirrorball',
+    'searchlight': 'gen-searchlight',
+    'gobo-projector': 'gen-gobo-projector',
+    'scanner-sweep': 'gen-scanner-sweep',
+    'led-chase': 'gen-led-chase',
+    'led-strip': 'gen-led-strip',
+    'led-matrix': 'gen-led-matrix',
+    'spotlight-circle': 'gen-spotlight-circle',
+    'blinder-wash': 'gen-blinder-wash',
+    'strobe-curtain': 'gen-strobe-curtain',
+    'laser-tunnel': 'gen-laser-tunnel',
+    'particle-swarm-bloom-variant': 'variant-particle-swarm-bloom',
+    'drop-shockwave': 'gen-drop-shockwave',
+    'beat-ring': 'gen-beat-ring',
+    'riser': 'gen-riser',
+    'confetti-cannon': 'gen-confetti-cannon',
+    'pyro-finale': 'gen-pyro-finale',
+    'countdown': 'gen-countdown',
+    'co2-jet': 'gen-co2-jet',
+    'hands-up': 'gen-hands-up',
+    'crowd-wave': 'gen-crowd-wave',
+    'singalong': 'gen-singalong',
+    'flame-wall': 'gen-flame-wall',
+    'ember-storm': 'gen-ember-storm',
+    'fire-rain': 'gen-fire-rain',
+    'ash-fall': 'gen-ash-fall',
+    'fog-bank': 'gen-fog-bank',
+    'smoke-beams': 'gen-smoke-beams',
+    'rain-storm': 'gen-rain-storm',
+    'truss-lights': 'gen-truss-lights',
+    'amp-stack': 'gen-amp-stack',
+    'color-wash': 'gen-color-wash',
+    'burning-skull': 'gen-burning-skull',
+    'lightning-storm': 'gen-lightning-storm',
+    'video-loop': 'gen-video-loop'
   };
 
   const layerId = reverseMapping[layerType] || `layer-${layerType}`;

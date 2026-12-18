@@ -181,6 +181,7 @@ export type GeneratorId =
   | 'gen-asset-ripple'
   | 'gen-asset-scatter'
   | 'gen-asset-echo'
+  | 'gen-video-loop'
   | 'gen-voronoi-tessellation'
   | 'gen-choropleth-wave'
   | 'gen-sankey-flow'
@@ -230,7 +231,42 @@ export type GeneratorId =
   | 'gen-whirlpool'
   | 'gen-firework'
   | 'gen-crystal-cave'
-  | 'gen-volcano';
+  | 'gen-volcano'
+  | 'gen-laser-fan'
+  | 'gen-beam-array'
+  | 'gen-mirrorball'
+  | 'gen-searchlight'
+  | 'gen-gobo-projector'
+  | 'gen-scanner-sweep'
+  | 'gen-led-chase'
+  | 'gen-led-strip'
+  | 'gen-led-matrix'
+  | 'gen-spotlight-circle'
+  | 'gen-blinder-wash'
+  | 'gen-strobe-curtain'
+  | 'gen-laser-tunnel'
+  | 'gen-drop-shockwave'
+  | 'gen-beat-ring'
+  | 'gen-riser'
+  | 'gen-confetti-cannon'
+  | 'gen-pyro-finale'
+  | 'gen-countdown'
+  | 'gen-co2-jet'
+  | 'gen-hands-up'
+  | 'gen-crowd-wave'
+  | 'gen-singalong'
+  | 'gen-flame-wall'
+  | 'gen-ember-storm'
+  | 'gen-fire-rain'
+  | 'gen-ash-fall'
+  | 'gen-fog-bank'
+  | 'gen-smoke-beams'
+  | 'gen-rain-storm'
+  | 'gen-truss-lights'
+  | 'gen-amp-stack'
+  | 'gen-color-wash'
+  | 'gen-burning-skull'
+  | 'gen-lightning-storm';
 
 export interface GeneratorEntry {
   id: GeneratorId;
@@ -342,7 +378,7 @@ export const GENERATORS: GeneratorEntry[] = [
   { id: 'gen-visual-feedback', name: 'Generator: Visual Feedback' },
   { id: 'gen-mycelium-growth', name: 'Generator: Mycelium Growth' },
   { id: 'gen-laser-beam', name: 'Generator: Laser Beam' },
-  { id: 'gen-strobe', name: 'Generator: Strobe Flash' },
+  { id: 'gen-strobe', name: 'Generator: Strobe Flash', visible: false }, // hidden per user policy: no strobing scenes (medical),
   { id: 'gen-shape-burst', name: 'Generator: Shape Burst' },
   { id: 'gen-grid-tunnel', name: 'Generator: Grid Tunnel' },
   { id: 'viz-off', name: 'Visualizer: Off' },
@@ -386,6 +422,7 @@ export const GENERATORS: GeneratorEntry[] = [
   { id: 'gen-asset-ripple', name: 'Asset Ripples', supportsAsset: true, inputRequired: true },
   { id: 'gen-asset-scatter', name: 'Asset Scatter', supportsAsset: true, inputRequired: true },
   { id: 'gen-asset-echo', name: 'Asset Echo Ghosts', supportsAsset: true, inputRequired: true },
+  { id: 'gen-video-loop', name: 'Video Loop', supportsAsset: true, inputRequired: true },
   { id: 'gen-milkwave', name: 'Generator: Milkwave Import', visible: false },
   { id: 'gen-voronoi-tessellation', name: 'Generator: Voronoi Tessellation' },
   { id: 'gen-choropleth-wave', name: 'Generator: Choropleth Wave' },
@@ -436,7 +473,42 @@ export const GENERATORS: GeneratorEntry[] = [
   { id: 'gen-whirlpool', name: 'Generator: Whirlpool' },
   { id: 'gen-firework', name: 'Generator: Firework' },
   { id: 'gen-crystal-cave', name: 'Generator: Geode' },
-  { id: 'gen-volcano', name: 'Generator: Volcano' }
+  { id: 'gen-volcano', name: 'Generator: Volcano' },
+  { id: 'gen-laser-fan', name: 'Generator: Laser Fan' },
+  { id: 'gen-beam-array', name: 'Generator: Beam Array' },
+  { id: 'gen-mirrorball', name: 'Generator: Mirrorball' },
+  { id: 'gen-searchlight', name: 'Generator: Searchlight' },
+  { id: 'gen-gobo-projector', name: 'Generator: Gobo Projector' },
+  { id: 'gen-scanner-sweep', name: 'Generator: Scanner Sweep' },
+  { id: 'gen-led-chase', name: 'Generator: LED Chase' },
+  { id: 'gen-led-strip', name: 'Generator: LED Strip' },
+  { id: 'gen-led-matrix', name: 'Generator: LED Matrix' },
+  { id: 'gen-spotlight-circle', name: 'Generator: Spotlight Circle' },
+  { id: 'gen-blinder-wash', name: 'Generator: Blinder Wash' },
+  { id: 'gen-strobe-curtain', name: 'Generator: Strobe Curtain', visible: false }, // hidden per user policy: no strobing scenes (medical),
+  { id: 'gen-laser-tunnel', name: 'Generator: Laser Tunnel' },
+  { id: 'gen-drop-shockwave', name: 'Generator: Drop Shockwave' },
+  { id: 'gen-beat-ring', name: 'Generator: Beat Ring' },
+  { id: 'gen-riser', name: 'Generator: Riser' },
+  { id: 'gen-confetti-cannon', name: 'Generator: Confetti Cannon' },
+  { id: 'gen-pyro-finale', name: 'Generator: Pyro Finale' },
+  { id: 'gen-countdown', name: 'Generator: Countdown' },
+  { id: 'gen-co2-jet', name: 'Generator: CO2 Jet' },
+  { id: 'gen-hands-up', name: 'Generator: Hands Up Crowd' },
+  { id: 'gen-crowd-wave', name: 'Generator: Crowd Wave' },
+  { id: 'gen-singalong', name: 'Generator: Singalong' },
+  { id: 'gen-flame-wall', name: 'Generator: Flame Wall' },
+  { id: 'gen-ember-storm', name: 'Generator: Ember Storm' },
+  { id: 'gen-fire-rain', name: 'Generator: Fire Rain' },
+  { id: 'gen-ash-fall', name: 'Generator: Ash Fall' },
+  { id: 'gen-fog-bank', name: 'Generator: Fog Bank' },
+  { id: 'gen-smoke-beams', name: 'Generator: Smoke Beams' },
+  { id: 'gen-rain-storm', name: 'Generator: Rain Storm' },
+  { id: 'gen-truss-lights', name: 'Generator: Truss Lights' },
+  { id: 'gen-amp-stack', name: 'Generator: Amp Stack' },
+  { id: 'gen-color-wash', name: 'Generator: Color Wash' },
+  { id: 'gen-burning-skull', name: 'Generator: Burning Skull' },
+  { id: 'gen-lightning-storm', name: 'Generator: Lightning Storm' }
 ];
 
 export const isVisibleGeneratorEntry = (entry: GeneratorEntry) => entry.visible !== false;

@@ -370,6 +370,11 @@ export const COLOR_PALETTES: ColorPalette[] = [
     id: 'desert-bloom',
     name: 'Desert Bloom',
     colors: ['#ff9f1c', '#ff6b6b', '#f9844a', '#90be6d', '#43aa8b']
+  },
+  {
+    id: 'christmas',
+    name: 'Christmas',
+    colors: ['#0a1a0a', '#0f5132', '#d90429', '#ffd700', '#ffffff']
   }
 ];
 
@@ -604,6 +609,8 @@ export interface VisualSynthProject {
     bpm: number;
     source: 'manual' | 'auto' | 'network';
   };
+  /** Global audio-reaction smoothing for visuals (1 = instant, <1 lazier). */
+  audioReaction?: number;
   overlays?: OverlayConfig[];
   customShaderBlocks?: CustomShaderBlock[];
   performanceMode?: PerformanceModeConfig;

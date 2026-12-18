@@ -18,6 +18,7 @@ import {
 } from '../shared/project';
 import { deserializeProject, serializeProject } from '../shared/serialization';
 import { normalizeAssetPath } from '../shared/assets';
+import { registerMediaSchemePrivileges, registerMediaProtocol } from './assetProtocol';
 import { presetV3Schema, presetV4Schema, presetV5Schema, presetV6Schema, migratePreset, applyPresetV6 } from '../shared/presetMigration';
 import { buildPresetIndexEntry } from '../shared/presetIndex';
 import { registerOutputIntegrationHandlers, cleanupOutputIntegrations } from './outputIntegration';
@@ -512,7 +513,18 @@ const wireSystemEventLogging = () => {
   log('system.state', { onBattery: powerMonitor.isOnBatteryPower(), thermal: powerMonitor.getCurrentThermalState?.() ?? 'unknown' });
 };
 
+// E2E probes run the real app against a throwaway userData dir so they can
+// never touch the live show's recovery session, autosaves, or logs.
+if (process.env.VS_ISOLATED_USER_DATA) {
+  app.setPath('userData', path.join(os.tmpdir(), `vs-e2e-${process.pid}`));
+}
+
+// Privileged scheme registration must happen before app ready; the handler
+// itself is installed in whenReady below.
+registerMediaSchemePrivileges();
+
 app.whenReady().then(() => {
+  registerMediaProtocol();
   const recoveryPath = path.join(app.getPath('userData'), 'sessions', 'recovery.json');
   sessionLogger.writeEntry({
     level: 'info',

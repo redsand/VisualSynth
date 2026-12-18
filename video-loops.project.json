@@ -1,0 +1,1292 @@
+{
+  "version": 6,
+  "name": "Video Loops (7)",
+  "createdAt": "2026-12-18T00:31:53.542Z",
+  "updatedAt": "2026-12-18T00:31:53.542Z",
+  "output": {
+    "enabled": false,
+    "fullscreen": false,
+    "scale": 1
+  },
+  "stylePresets": [],
+  "activeStylePresetId": "style-neutral",
+  "palettes": [
+    {
+      "id": "heat",
+      "name": "Heat",
+      "colors": [
+        "#000000",
+        "#ff0000",
+        "#ff7f00",
+        "#ffff00",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "ocean",
+      "name": "Ocean",
+      "colors": [
+        "#000000",
+        "#0000ff",
+        "#007fff",
+        "#00ffff",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "forest",
+      "name": "Forest",
+      "colors": [
+        "#000000",
+        "#004000",
+        "#008000",
+        "#00c000",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "synthwave",
+      "name": "Synthwave",
+      "colors": [
+        "#000000",
+        "#ff00ff",
+        "#7f00ff",
+        "#00ffff",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "industrial",
+      "name": "Industrial",
+      "colors": [
+        "#000000",
+        "#808080",
+        "#c0c0c0",
+        "#ffffff",
+        "#ff0000"
+      ]
+    },
+    {
+      "id": "grayscale",
+      "name": "Grayscale",
+      "colors": [
+        "#000000",
+        "#404040",
+        "#808080",
+        "#c0c0c0",
+        "#ffffff"
+      ]
+    },
+    {
+      "id": "citrus-pop",
+      "name": "Citrus Pop",
+      "colors": [
+        "#ff6b00",
+        "#ffb100",
+        "#ffe100",
+        "#a6ff00",
+        "#2aff8a"
+      ]
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "colors": [
+        "#2a00ff",
+        "#00b3ff",
+        "#00ff9d",
+        "#a6ff00",
+        "#ff4fd8"
+      ]
+    },
+    {
+      "id": "lagoon",
+      "name": "Lagoon",
+      "colors": [
+        "#0057ff",
+        "#00b3ff",
+        "#00f5d4",
+        "#7cff6b",
+        "#ffd166"
+      ]
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "colors": [
+        "#7a0011",
+        "#ff2d00",
+        "#ff6a00",
+        "#ff9f1c",
+        "#ffd000"
+      ]
+    },
+    {
+      "id": "prism",
+      "name": "Prism",
+      "colors": [
+        "#ff2a6d",
+        "#ff8c42",
+        "#f6e05e",
+        "#5ef38c",
+        "#3a86ff"
+      ]
+    },
+    {
+      "id": "tropical",
+      "name": "Tropical",
+      "colors": [
+        "#ff4d6d",
+        "#f8c046",
+        "#2ec4b6",
+        "#00a6fb",
+        "#6a4c93"
+      ]
+    },
+    {
+      "id": "velvet",
+      "name": "Velvet",
+      "colors": [
+        "#3a0ca3",
+        "#7209b7",
+        "#b5179e",
+        "#f72585",
+        "#4cc9f0"
+      ]
+    },
+    {
+      "id": "voltage",
+      "name": "Voltage",
+      "colors": [
+        "#fb5607",
+        "#ffbe0b",
+        "#3a86ff",
+        "#8338ec",
+        "#ff006e"
+      ]
+    },
+    {
+      "id": "desert-bloom",
+      "name": "Desert Bloom",
+      "colors": [
+        "#ff9f1c",
+        "#ff6b6b",
+        "#f9844a",
+        "#90be6d",
+        "#43aa8b"
+      ]
+    },
+    {
+      "id": "christmas",
+      "name": "Christmas",
+      "colors": [
+        "#0a1a0a",
+        "#0f5132",
+        "#d90429",
+        "#ffd700",
+        "#ffffff"
+      ]
+    }
+  ],
+  "activePaletteId": "heat",
+  "macros": [
+    {
+      "id": "macro-1",
+      "name": "Energy",
+      "value": 0.5,
+      "targets": [
+        {
+          "target": "effects.bloom",
+          "amount": 0.6
+        },
+        {
+          "target": "particles.glow",
+          "amount": 0.35
+        },
+        {
+          "target": "effects.feedback",
+          "amount": 0.2
+        }
+      ]
+    },
+    {
+      "id": "macro-2",
+      "name": "Motion",
+      "value": 0.5,
+      "targets": [
+        {
+          "target": "particles.speed",
+          "amount": 0.4
+        },
+        {
+          "target": "layer-plasma.speed",
+          "amount": 0.35
+        },
+        {
+          "target": "layer-origami.speed",
+          "amount": 0.25
+        },
+        {
+          "target": "layer-glyph.speed",
+          "amount": 0.2
+        }
+      ]
+    },
+    {
+      "id": "macro-3",
+      "name": "Color",
+      "value": 0.5,
+      "targets": [
+        {
+          "target": "style.saturation",
+          "amount": 0.35
+        },
+        {
+          "target": "style.paletteShift",
+          "amount": 0.25
+        },
+        {
+          "target": "effects.chroma",
+          "amount": 0.2
+        }
+      ]
+    },
+    {
+      "id": "macro-4",
+      "name": "Density",
+      "value": 0.5,
+      "targets": [
+        {
+          "target": "particles.density",
+          "amount": 0.5
+        },
+        {
+          "target": "layer-spectrum.opacity",
+          "amount": 0.35
+        },
+        {
+          "target": "layer-plasma.opacity",
+          "amount": 0.2
+        }
+      ]
+    },
+    {
+      "id": "macro-5",
+      "name": "Macro 5",
+      "value": 0.5,
+      "targets": []
+    },
+    {
+      "id": "macro-6",
+      "name": "Macro 6",
+      "value": 0.5,
+      "targets": []
+    },
+    {
+      "id": "macro-7",
+      "name": "Macro 7",
+      "value": 0.5,
+      "targets": []
+    },
+    {
+      "id": "macro-8",
+      "name": "Macro 8",
+      "value": 0.5,
+      "targets": []
+    }
+  ],
+  "effects": {
+    "enabled": true,
+    "bloom": 0.25,
+    "blur": 0.05,
+    "chroma": 0.15,
+    "posterize": 0.1,
+    "kaleidoscope": 0.2,
+    "feedback": 0.1,
+    "persistence": 0.25
+  },
+  "expressiveFx": {
+    "enabled": true,
+    "energyBloom": {
+      "enabled": false,
+      "macro": 0.35,
+      "intentBinding": {
+        "enabled": false,
+        "intent": "ambient",
+        "amount": 0.35
+      },
+      "expert": {
+        "threshold": 0.55,
+        "accumulation": 0.65
+      }
+    },
+    "radialGravity": {
+      "enabled": false,
+      "macro": 0.3,
+      "intentBinding": {
+        "enabled": false,
+        "intent": "ambient",
+        "amount": 0.35
+      },
+      "expert": {
+        "strength": 0.6,
+        "radius": 0.65,
+        "focusX": 0.5,
+        "focusY": 0.5
+      }
+    },
+    "motionEcho": {
+      "enabled": false,
+      "macro": 0.3,
+      "intentBinding": {
+        "enabled": false,
+        "intent": "ambient",
+        "amount": 0.35
+      },
+      "expert": {
+        "decay": 0.6,
+        "warp": 0.35
+      }
+    },
+    "spectralSmear": {
+      "enabled": false,
+      "macro": 0.3,
+      "intentBinding": {
+        "enabled": false,
+        "intent": "ambient",
+        "amount": 0.35
+      },
+      "expert": {
+        "offset": 0.4,
+        "mix": 0.6
+      }
+    }
+  },
+  "particles": {
+    "enabled": true,
+    "density": 0.55,
+    "speed": 0.35,
+    "size": 0.5,
+    "glow": 0.8
+  },
+  "sdf": {
+    "enabled": false,
+    "shape": "triangle",
+    "scale": 0.55,
+    "edge": 0.06,
+    "glow": 0.65,
+    "rotation": 0.2,
+    "fill": 0.4,
+    "color": [
+      1,
+      0.6,
+      0.25
+    ]
+  },
+  "visualizer": {
+    "enabled": false,
+    "mode": "off",
+    "opacity": 0.8,
+    "macroEnabled": false,
+    "macroId": 8
+  },
+  "lfos": [
+    {
+      "id": "lfo-1",
+      "name": "LFO 1",
+      "shape": "sine",
+      "rate": 0.5,
+      "sync": true,
+      "phase": 0
+    },
+    {
+      "id": "lfo-2",
+      "name": "LFO 2",
+      "shape": "triangle",
+      "rate": 1,
+      "sync": true,
+      "phase": 0.25
+    },
+    {
+      "id": "lfo-3",
+      "name": "LFO 3",
+      "shape": "saw",
+      "rate": 0.75,
+      "sync": true,
+      "phase": 0.5
+    },
+    {
+      "id": "lfo-4",
+      "name": "LFO 4",
+      "shape": "square",
+      "rate": 0.35,
+      "sync": false,
+      "phase": 0.1
+    }
+  ],
+  "envelopes": [
+    {
+      "id": "env-1",
+      "name": "Env 1",
+      "trigger": "engine.low",
+      "threshold": 0.65,
+      "attack": 0.05,
+      "decay": 0.2,
+      "sustain": 0.4,
+      "hold": 0.1,
+      "release": 0.8
+    },
+    {
+      "id": "env-2",
+      "name": "Env 2",
+      "attack": 0.1,
+      "decay": 0.3,
+      "sustain": 0.5,
+      "release": 0.4,
+      "hold": 0.5,
+      "trigger": "strobe",
+      "threshold": 0.4
+    },
+    {
+      "id": "env-3",
+      "name": "Env 3",
+      "attack": 0.08,
+      "decay": 0.25,
+      "sustain": 0.5,
+      "release": 0.35,
+      "hold": 0.3,
+      "trigger": "audio.peak",
+      "threshold": 0.5
+    },
+    {
+      "id": "env-4",
+      "name": "Env 4",
+      "attack": 0.15,
+      "decay": 0.35,
+      "sustain": 0.45,
+      "release": 0.5,
+      "hold": 0.45,
+      "trigger": "strobe",
+      "threshold": 0.35
+    }
+  ],
+  "sampleHold": [
+    {
+      "id": "sh-1",
+      "name": "S&H 1",
+      "rate": 0.5,
+      "sync": true,
+      "smooth": 0.2
+    },
+    {
+      "id": "sh-2",
+      "name": "S&H 2",
+      "rate": 2,
+      "sync": false,
+      "smooth": 0.1
+    }
+  ],
+  "padMappings": [
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "toggle-plasma",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "strobe",
+    "origami-mountain",
+    "origami-valley",
+    "origami-collapse",
+    "origami-explode",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none"
+  ],
+  "timelineMarkers": [],
+  "assets": [
+    {
+      "id": "video-asset-1",
+      "name": "4K TV Screensaver Loop ｜ Purple & Blue Aurora Milky Way Silent Background (1 Hou [apPQlRtIoqM].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/4K TV Screensaver Loop ｜ Purple & Blue Aurora Milky Way Silent Background (1 Hou [apPQlRtIoqM].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-2",
+      "name": "Cosmic Mystery： ⭐️ 4K Deep Purple Space Background ｜ Ambient Loop for Focus & Re [KqujhJuYL1E].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/Cosmic Mystery： ⭐️ 4K Deep Purple Space Background ｜ Ambient Loop for Focus & Re [KqujhJuYL1E].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-3",
+      "name": "Creator Jewels - Favorite Moments [Otga6N3HWWs].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/Creator Jewels - Favorite Moments [Otga6N3HWWs].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-4",
+      "name": "I Wanna Live Music Video [oQYUn4AeDqg].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/I Wanna Live Music Video [oQYUn4AeDqg].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-5",
+      "name": "Purple Classic Galaxy ~60_00 Minutes Space Wallpaper~ Longest FREE Motion Backgr [eTD0WWFIDAg].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/Purple Classic Galaxy ~60_00 Minutes Space Wallpaper~ Longest FREE Motion Backgr [eTD0WWFIDAg].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-6",
+      "name": "Savage Official Music Video [HG2X941lED8].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/Savage Official Music Video [HG2X941lED8].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    },
+    {
+      "id": "video-asset-7",
+      "name": "🌈Good Vibes⚡️ [iV6GkM8kUNw].mp4",
+      "kind": "video",
+      "path": "/Users/timothyshelton/Documents/VisualSynthVideos/🌈Good Vibes⚡️ [iV6GkM8kUNw].mp4",
+      "tags": [
+        "video-loop"
+      ],
+      "addedAt": "2026-12-18T00:31:53.542Z",
+      "options": {
+        "loop": true
+      }
+    }
+  ],
+  "plugins": [],
+  "overlays": [],
+  "scenes": [
+    {
+      "id": "video-loop-01",
+      "scene_id": "video-loop-01",
+      "name": "01. 4K TV Screensaver Loop ｜ Purple & Blue Aurora Milky Way Sile",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-1",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-02",
+      "scene_id": "video-loop-02",
+      "name": "02. Cosmic Mystery： ⭐️ 4K Deep Purple Space Background ｜ Ambient",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-2",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-03",
+      "scene_id": "video-loop-03",
+      "name": "03. Creator Jewels - Favorite Moments [Otga6N3HWWs]",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-3",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-04",
+      "scene_id": "video-loop-04",
+      "name": "04. I Wanna Live Music Video [oQYUn4AeDqg]",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-4",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-05",
+      "scene_id": "video-loop-05",
+      "name": "05. Purple Classic Galaxy ~60_00 Minutes Space Wallpaper~ Longes",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-5",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-06",
+      "scene_id": "video-loop-06",
+      "name": "06. Savage Official Music Video [HG2X941lED8]",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-6",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-loop-07",
+      "scene_id": "video-loop-07",
+      "name": "07. 🌈Good Vibes⚡️ [iV6GkM8kUNw]",
+      "intent": "ambient",
+      "duration": 0,
+      "transition_in": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "transition_out": {
+        "durationMs": 600,
+        "curve": "easeInOut"
+      },
+      "trigger": {
+        "type": "manual"
+      },
+      "assigned_layers": {
+        "core": [
+          "layer-plasma",
+          "layer-spectrum"
+        ],
+        "support": [
+          "layer-origami",
+          "layer-glyph",
+          "layer-crystal"
+        ],
+        "atmosphere": [
+          "layer-inkflow",
+          "layer-topo",
+          "layer-weather",
+          "layer-portal",
+          "layer-media",
+          "layer-oscillo"
+        ]
+      },
+      "layers": [
+        {
+          "id": "gen-video-loop",
+          "generatorId": "gen-video-loop",
+          "name": "Video Loop",
+          "role": "core",
+          "enabled": true,
+          "opacity": 1,
+          "blendMode": "normal",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotation": 0
+          },
+          "assetId": "video-asset-7",
+          "params": {
+            "opacity": 1,
+            "fit": 0,
+            "audioReact": 0.3
+          }
+        }
+      ]
+    }
+  ],
+  "modMatrix": [],
+  "midiMappings": [],
+  "activeSceneId": "video-loop-01",
+  "activeModeId": "",
+  "activeEngineId": "engine-radial-core",
+  "colorChemistry": [
+    "analog",
+    "balanced"
+  ],
+  "roleWeights": {
+    "core": 1,
+    "support": 1,
+    "atmosphere": 1
+  },
+  "tempoSync": {
+    "bpm": 120,
+    "source": "auto"
+  },
+  "customShaderBlocks": [],
+  "performanceMode": {
+    "enabled": false,
+    "restrictToSafePresets": true,
+    "forceMinimalQualityOnStruggle": true,
+    "disableExperimentalEngines": true,
+    "autoRecoveryEnabled": true,
+    "maxMemoryMB": 2048
+  }
+}

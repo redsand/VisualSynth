@@ -92,6 +92,16 @@ const toFileUrl = (filePath: string) => {
   return `file://${filePath}`;
 };
 
+// Video textures need the CORS-clean vsasset:// scheme (see src/main/assetProtocol.ts):
+// a file:// video is either tainted for texImage2D or fails to load with
+// crossOrigin='anonymous'. Data/blob/http sources pass through unchanged.
+const toMediaUrl = (filePath: string) => {
+  if (filePath.startsWith('data:') || filePath.startsWith('blob:') || filePath.startsWith('http') || filePath.startsWith('vsasset://')) {
+    return filePath;
+  }
+  return `vsasset://media/${encodeURIComponent(filePath.replace(/\\/g, '/'))}`;
+};
+
 const createVideoElement = (asset: SerializedOutputAsset): HTMLVideoElement => {
   const video = document.createElement('video');
   video.crossOrigin = 'anonymous';
@@ -102,7 +112,7 @@ const createVideoElement = (asset: SerializedOutputAsset): HTMLVideoElement => {
   video.autoplay = true;
   video.playbackRate = asset.options?.playbackRate ?? 1;
   if (asset.path) {
-    video.src = toFileUrl(asset.path);
+    video.src = toMediaUrl(asset.path);
   }
   video.addEventListener('error', () => {
     diag.logEvent('video-error', `asset=${asset.id} src=${asset.path}`);
